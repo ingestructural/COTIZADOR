@@ -995,8 +995,18 @@ function leerCotizacion(pages){
            [new RegExp(N+"(alcances?|incluye|servicios\\s+incluidos|descripci[oó]n\\s+de\\s+los\\s+servicios|considera)","i"),"incluye"],
            [new RegExp(N+"(condiciones|forma\\s+de\\s+pago|plazos?\\b|vigencia|validez|otras\\s+condiciones)","i"),"otras"],
            [new RegExp(N+"(resumen\\s+econ|detalle\\s+de\\s+horas|honorarios|valor(es)?\\b|cuadro|presupuesto|total)","i"),"_"]];
-  const R={antecedentes:[],incluye:[],noIncluye:[],otras:[],_:[]}; let cur=null, hay=false;
-  L.forEach(l=>{ const h=l.length<80&&!(/\.$/.test(l)&&l.length>25)&&H.find(([re])=>re.test(l)); if(h){ cur=h[1]; hay=true; const m=l.match(h[0]), resto=l.slice(m[0].length).replace(/^[\s:.\-–]+/,""); if(resto.length>25&&cur!=="_") R[cur].push(resto); return; } if(cur) R[cur].push(l); });
+  /* Corrección 2026-11-30 (pedido del usuario): una sección termina en el siguiente título numerado (p. ej. «5.5 …», «6. …») aunque
+     no sea de las conocidas, o en el cierre de la carta. Si el PDF tiene un título «Otras condiciones», solo sus puntos van a Otras
+     condiciones (antes se juntaban plazo, valor, validez y lo que siguiera). */
+  const tNum=l=>l.length<80&&!/\.$/.test(l)&&/^\d+(?:\.\d+)*[.)]?\s+[A-ZÁÉÍÓÚÑ]/.test(l)&&!/^\d+(?:[.,]\d+)?\s*(UF|HH|%|d[ií]as)/i.test(l);
+  const cierre=/^(sin otro particular|atentamente|saluda\b|saludos|quedamos (atentos|a (su|la) disposici)|a la espera|esperando (que|su|una)|cordialmente)/i;
+  const R={antecedentes:[],incluye:[],noIncluye:[],otras:[],_:[]}, OC=[]; let cur=null, hay=false, enOC=false, fin=false;
+  L.forEach(l=>{ if(fin) return; if(cierre.test(l)){ fin=true; return; }
+    const h=l.length<80&&!(/\.$/.test(l)&&l.length>25)&&H.find(([re])=>re.test(l));
+    if(h){ cur=h[1]; hay=true; enOC=/otras\s+condiciones/i.test(l); const m=l.match(h[0]), resto=l.slice(m[0].length).replace(/^[\s:.\-–]+/,""); if(resto.length>25&&cur!=="_"){ R[cur].push(resto); if(enOC) OC.push(resto); } return; }
+    if(tNum(l)){ cur=null; enOC=false; return; }
+    if(cur){ R[cur].push(l); if(enOC) OC.push(l); } });
+  if(OC.length) R.otras=OC;
   if(!hay) R.antecedentes=L.slice();
   const limpia=A=>{ const o=[]; A.forEach(l=>{ l=l.replace(/^[•●◦▪■\-–]\s*/,"").trim(); if(!l) return; const q=o[o.length-1]; if(q&&!/[.:;]$/.test(q)&&/^[a-záéíóúñ(]/.test(l)) o[o.length-1]=q+" "+l; else o.push(l); }); return o; };
   const T=L.join("\n"), m=T.match(/total[^\n]{0,60}?(\d{1,3}(?:\.\d{3})*,\d{1,2}|\d+(?:,\d{1,2})?)\s*UF/i)||T.match(/(\d{1,3}(?:\.\d{3})*,\d{1,2})\s*UF/i);
