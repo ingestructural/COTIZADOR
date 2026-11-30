@@ -606,7 +606,11 @@ function renderIngreso(){ const r=$("fechaIngRow"); r.hidden=!S.fechaIngreso||S.
 /* ---------------- cálculo ---------------- */
 // ítem que empieza con «#» = subtítulo de sección en el cuadro (sin HH ni monto), p. ej. «# NAVE PROCESOS» (2026-11-27)
 // también es subtítulo un ítem con nombre y 0 HH de ingeniería y 0 HH de proyecto (o en blanco): resume los ítems siguientes (pedido del usuario 2026-11-30)
-const esSec=it=>{ const n=String(it&&it.n||"").trim(); return !!n&&(/^#/.test(n)||(!num(it.hi)&&!num(it.hp))); }, secTxt=it=>String(it.n).trim().replace(/^#+\s*/,"");
+const esSec=it=>{ const n=String(it&&it.n||"").trim(); return !!n&&(/^#/.test(n)||(!num(it.hi)&&!num(it.hp))); }, secTxt=it=>String(it.n).trim().replace(/^#+\s*/,"").toLocaleUpperCase("es-CL"); // subtítulo siempre en mayúsculas (pedido 2026-11-30)
+// ítem con HH: solo la primera letra en mayúscula (pedido 2026-11-30). Se respetan siglas (p. ej. AISC, 3D) salvo que todo el nombre venga en mayúsculas.
+const itemTxt=it=>{ const n=String(it&&it.n||"").trim().replace(/\s+/g," "); if(!n) return n; const todoMay=n===n.toLocaleUpperCase("es-CL")&&/\p{L}{4}/u.test(n);
+  const t=n.split(" ").map(w=>(/\d/.test(w)||(!todoMay&&/\p{Lu}{2}/u.test(w)&&w===w.toLocaleUpperCase("es-CL")))?w:w.toLocaleLowerCase("es-CL")).join(" ");
+  return t.charAt(0).toLocaleUpperCase("es-CL")+t.slice(1); };
 function itemUF(it){return String(it.n||"").trim()&&!esSec(it)?num(it.hi)*num(S.tIng)+num(it.hp)*num(S.tProy):0}
 function totales(){
   const neto=S.tipo==="marco"?marcoCalc().neto:S.items.reduce((s,it)=>s+itemUF(it),0), ent={p:0,m:0,e:0};
@@ -848,7 +852,7 @@ function tablaDatos(){
 const COLS_CUADRO=`<colgroup><col style="width:50%"><col style="width:15%"><col style="width:15%"><col style="width:20%"></colgroup>`;
 function cuadroBloques(M){
   const pad=Math.max(0,5-M.rows.length);
-  const rows=[...M.rows.map(it=>esSec(it)?`<tr class="sec"><td colspan="4"><b>${esc(secTxt(it))}</b></td></tr>`:`<tr><td class="v">${esc(it.n)}</td><td class="num v">${num(it.hi)||""}</td><td class="num v">${num(it.hp)||""}</td><td class="tot">${f2(itemUF(it))}</td></tr>`),
+  const rows=[...M.rows.map(it=>esSec(it)?`<tr class="sec"><td colspan="4"><b>${esc(secTxt(it))}</b></td></tr>`:`<tr><td class="v">${esc(itemTxt(it))}</td><td class="num v">${num(it.hi)||""}</td><td class="num v">${num(it.hp)||""}</td><td class="tot">${f2(itemUF(it))}</td></tr>`),
     ...Array.from({length:pad},()=>`<tr><td class="v">&nbsp;</td><td class="v"></td><td class="v"></td><td class="tot">0,00</td></tr>`),
     `<tr class="sum"><td>${M.bol?"TOTAL HONORARIOS (BRUTO)":"TOTAL NETO"}</td><td></td><td></td><td class="tot">${f2(M.t.neto)}</td></tr>`];
   return [
