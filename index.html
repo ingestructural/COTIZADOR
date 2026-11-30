@@ -1166,8 +1166,8 @@ async function importarCot(file){
 function accionFicha(a){
   const e=entradas().find(x=>x.id===SELCOT); if(!e) return;
   if(a==="ver"){ const r=pdfsDe(e)[0]; if(r) pdfRegistro(r.id,"ver"); return; }
-  if(e.k==="p"){ if(a==="mod") verFicha(".acc"); return; }   // proyecto sin cotización: no hay nada que abrir, se elige el formato con los botones Cotizar
   if(a==="ext"){ $("fExt").click(); return; }
+  if(e.k==="p"){ if(a==="mod") verFicha(".acc"); return; }   // proyecto sin cotización: no hay nada que abrir, se elige el formato con los botones Cotizar
   if(e.k==="a"&&a==="mod"){ abrirArchivada(e.r.id); return; }
   const c=e.c;
   if(a==="mod"){ if(emitidaYa(e)){ revPend=e.id; renderFicha(e); verFicha(".revq"); return; } a="corr"; }
