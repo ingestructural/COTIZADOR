@@ -497,7 +497,7 @@ const f2=x=>x.toLocaleString("es-CL",{minimumFractionDigits:2,maximumFractionDig
 const clp=x=>"$ "+Math.round(x).toLocaleString("es-CL");
 const fdate=d=>{if(!d)return"";const[a,m,dd]=String(d).slice(0,10).split("-");return `${dd}-${m}-${a}`};
 const lines=t=>String(t||"").split("\n").map(s=>s.trim()).filter(Boolean);
-function toast(t){const el=$("toast");el.textContent=t;el.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>el.hidden=true,3200);}
+function toast(t){const el=$("toast");el.textContent=t;el.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>el.hidden=true,Math.max(3200,String(t).length*55));}
 const TDESC={rapida:"Express · formato propio con cuadro de ítems",formal:"Formal · portada y secciones con textos de plantilla",flexible:"Flexible · estructura de la formal con contenido manual",marco:"Contrato marco · formato de licitación CMPC / Arauco con tarifas del contrato"};
 
 /* ---------------- POWER (Supabase, solo lectura) ---------------- */
@@ -962,19 +962,56 @@ const archLabel=r=>["Archivo ING", r.numero||r.codigo||"(sin N°)", r.rev?"Rev. 
 async function cargarArchivo(){ if(DEMO||!PW.logged) return;
   try{ REG=await PW.listPdf(); REG.sort((a,b)=>String(b.guardado||"").localeCompare(String(a.guardado||""))); renderGuardadas(); }
   catch(e){ toast("No se pudo leer Archivo ING: "+e.message); } }
+/* Cotización externa (pedido del usuario 2026-11-30): el PDF de una cotización hecha fuera del Cotizador se adjunta al proyecto
+   (queda en cotizaciones_pdf con meta.externo) y «Pasar al cotizador» crea una Flexible con el texto leído del PDF. */
+async function adjuntarExterna(p,f){
+  if(!f) return; if(!/pdf$/i.test(f.type||"")&&!/\.pdf$/i.test(f.name||"")) return toast("Elija un archivo PDF. Si está en Word o Excel, guárdelo antes como PDF.");
+  if(!PW.logged) return pedirLogin(); if(f.size>12*1024*1024) return toast("El PDF pesa más de 12 MB; redúzcalo antes de adjuntarlo");
+  try{ toast("Adjuntando PDF…"); const ts=new Date().toISOString(), id=ts.replace(/[^0-9]/g,"").slice(0,17)+"_ext_"+p.id;
+    const meta={cot:"",numero:p.codigo||"",rev:"",estado:"Emitida",tipo:"externa",mandante:p.mandante||"",proyecto:p.proyecto||"",fecha:today(),guardado:ts,neto:null,documento:"",archivo:f.name,kb:Math.round(f.size/1024),externo:true,proyId:p.id};
+    await PW.putPdf(id,{meta,b64:await blobB64(f)}); REG=REG||[]; REG.unshift({id,...meta}); SELCOT="arch:"+id; renderClientes();
+    toast("Cotización externa adjunta. Use «Pasar al cotizador» para modificarla"); }
+  catch(x){ toast("No se pudo adjuntar: "+x.message); } }
+async function textoPdf(blob){
+  const lib=await loadScript("pdfjs.min.js","pdfjsLib"); lib.GlobalWorkerOptions.workerSrc="pdfjs.worker.min.js";
+  const pdf=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise, pages=[];
+  for(let n=1;n<=pdf.numPages;n++){ const tc=await (await pdf.getPage(n)).getTextContent(), rows=new Map();
+    tc.items.forEach(it=>{ if(!it.str||!it.str.trim()) return; const y=Math.round(it.transform[5]/3)*3; if(!rows.has(y)) rows.set(y,[]); rows.get(y).push(it); });
+    pages.push([...rows.entries()].sort((a,b)=>b[0]-a[0]).map(([,L])=>L.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(" ").replace(/\s+/g," ").trim()).filter(Boolean)); }
+  return pages; }
+function leerCotizacion(pages){
+  const cnt=new Map(); pages.forEach(P=>new Set(P).forEach(l=>cnt.set(l,(cnt.get(l)||0)+1)));
+  const rep=l=>(pages.length>1&&cnt.get(l)>=2)||/^p[áa]g(ina)?\.?\s*\d+/i.test(l);   // encabezados y pies que se repiten
+  const L=pages.flat().filter(l=>!rep(l)), N="^(?:\\d+(?:\\.\\d+)*[.)]?\\s*)?";
+  const H=[[new RegExp(N+"(no\\s+incluye|exclusiones|no\\s+considera|alcances?\\s+no\\s+incluid)","i"),"noIncluye"],
+           [new RegExp(N+"(antecedentes|introducci[oó]n|objetivos?)","i"),"antecedentes"],
+           [new RegExp(N+"(alcances?|incluye|servicios\\s+incluidos|descripci[oó]n\\s+de\\s+los\\s+servicios|considera)","i"),"incluye"],
+           [new RegExp(N+"(condiciones|forma\\s+de\\s+pago|plazos?\\b|vigencia|validez|otras\\s+condiciones)","i"),"otras"],
+           [new RegExp(N+"(resumen\\s+econ|detalle\\s+de\\s+horas|honorarios|valor(es)?\\b|cuadro|presupuesto|total)","i"),"_"]];
+  const R={antecedentes:[],incluye:[],noIncluye:[],otras:[],_:[]}; let cur=null, hay=false;
+  L.forEach(l=>{ const h=l.length<80&&!(/\.$/.test(l)&&l.length>25)&&H.find(([re])=>re.test(l)); if(h){ cur=h[1]; hay=true; const m=l.match(h[0]), resto=l.slice(m[0].length).replace(/^[\s:.\-–]+/,""); if(resto.length>25&&cur!=="_") R[cur].push(resto); return; } if(cur) R[cur].push(l); });
+  if(!hay) R.antecedentes=L.slice();
+  const limpia=A=>{ const o=[]; A.forEach(l=>{ l=l.replace(/^[•●◦▪■\-–]\s*/,"").trim(); if(!l) return; const q=o[o.length-1]; if(q&&!/[.:;]$/.test(q)&&/^[a-záéíóúñ(]/.test(l)) o[o.length-1]=q+" "+l; else o.push(l); }); return o; };
+  const T=L.join("\n"), m=T.match(/total[^\n]{0,60}?(\d{1,3}(?:\.\d{3})*,\d{1,2}|\d+(?:,\d{1,2})?)\s*UF/i)||T.match(/(\d{1,3}(?:\.\d{3})*,\d{1,2})\s*UF/i);
+  return {antecedentes:limpia(R.antecedentes),incluye:limpia(R.incluye),noIncluye:limpia(R.noIncluye),otras:limpia(R.otras),total:m?m[1]:""}; }
 async function abrirArchivada(id){
   const r=(REG||[]).find(x=>x.id===id); if(!r) return toast("Elija una cotización de la lista");
+  if(conDatos()&&!S.guardado&&!confirm("La cotización abierta no está guardada en POWER (no tiene proyecto ni N°). ¿Descartarla y continuar?")) return;
   const iso=f=>{ const m=String(f||"").match(/^(\d{2})-(\d{2})-(\d{4})$/); return m?`${m[3]}-${m[2]}-${m[1]}`:(/^\d{4}-\d{2}-\d{2}/.test(f||"")?String(f).slice(0,10):""); };
-  const keep={tIng:S.tIng,tProy:S.tProy,cat:S.cat}; S=Object.assign(nueva(["rapida","formal","flexible","marco"].includes(r.tipo)?r.tipo:"rapida"),keep);
-  const L=PW.data.proyectos||[], cod=r.numero||r.codigo||"", p=cod&&L.find(x=>x.codigo===cod);
+  const esPdf=/\.pdf$/i.test(r.archivo||"")||!r.mime||r.mime==="application/pdf";
+  let blob=null, leido=null; if(esPdf){ toast("Leyendo el PDF…"); try{ blob=b64Blob(await PW.getPdf(r.id)); leido=leerCotizacion(await textoPdf(blob)); }catch(e){} }
+  const keep={tIng:S.tIng,tProy:S.tProy,cat:S.cat}; S=Object.assign(nueva(["rapida","formal","flexible","marco"].includes(r.tipo)?r.tipo:"flexible"),keep);
+  const L=PW.data.proyectos||[], cod=r.numero||r.codigo||"", p=(r.proyId&&L.find(x=>x.id===r.proyId))||(cod&&L.find(x=>x.codigo===cod));
   if(p) aplicarProyecto(p);
-  Object.assign(S,{arch:r.id, numero:cod||S.numero, rev:r.rev||"", estado:r.estado||S.estado, mandante:r.mandante||S.mandante, proyecto:r.proyecto||S.proyecto, fecha:iso(r.fecha)||S.fecha});
+  Object.assign(S,{arch:r.id, numero:cod||S.numero, rev:r.rev||"", estado:r.externo?"Borrador":(r.estado||S.estado), mandante:r.mandante||S.mandante, proyecto:r.proyecto||S.proyecto, fecha:iso(r.fecha)||S.fecha});
   if(r.documento==="B"||r.documento==="F") S.documento=r.documento;
+  if(leido){ if(leido.antecedentes.length) S.antecedentes=leido.antecedentes.join("\n"); if(leido.incluye.length) S.incluye=leido.incluye.join("\n");
+    if(leido.noIncluye.length) S.noIncluye=leido.noIncluye.join("\n"); if(leido.otras.length) S.otras=leido.otras.join("\n"); }
   all(); LS.set(KEY,S); ir("editor");
   const ok=await guardarAuto(true);
-  toast(ok?"Cotización de Archivo ING ingresada al Cotizador (los ítems no se recuperan del PDF; el original queda en el registro)":"Abierta; guárdela en POWER para registrarla");
-  if(/\.pdf$/i.test(r.archivo||"")||!r.mime||r.mime==="application/pdf"){
-    try{ const blob=b64Blob(await PW.getPdf(r.id)); await mostrarPdf(await blob.arrayBuffer(),{blob,nombre:regNombre(r),titulo:archLabel(r)}); }catch(e){} }
+  const n=leido?["antecedentes","incluye","noIncluye","otras"].filter(k=>leido[k].length).length:0;
+  toast((ok?"Ingresada al Cotizador. ":"Abierta; se guardará en POWER al elegir el proyecto. ")+(n?`Texto leído del PDF en ${n} secciones: revíselo.`:"No se pudo leer texto del PDF.")+(leido&&leido.total?` Total en el original: ${leido.total} UF.`:"")+" Los ítems se ingresan a mano.");
+  if(blob){ try{ await mostrarPdf(await blob.arrayBuffer(),{blob,nombre:regNombre(r),titulo:archLabel(r)}); }catch(e){} }
 }
 function renderGuardadas(){ const v=document.body.dataset.view; if(v==="inicio") renderInicio(); else if(v==="clientes") renderClientes(); }
 /* ---------------- Guardado automático en POWER (pedido del usuario 2026-11-11) ----------------
@@ -1035,7 +1072,7 @@ function nuevaDe(tipo,cli){
   if(tipo==="marco"){ S.cm=cmNuevo(cli); S.documento=TAR[cli].doc; }
   all(); save(); ir("editor"); $("buscaProy").focus(); toast(tipo==="marco"?"Planilla "+TAR[cli].nombre+": elija el proyecto en POWER":"Nueva cotización: elija el proyecto en POWER"); traerUF();
 }
-const TIPO_N={rapida:"Express",formal:"Formal",flexible:"Flexible",marco:"Contrato marco"};
+const TIPO_N={rapida:"Express",formal:"Formal",flexible:"Flexible",marco:"Contrato marco",externa:"Externa (PDF)"};
 const nzc=t=>String(t||"").toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[.,]/g,"").replace(/\s+/g," ").trim();
 // cliente: CMPC y Arauco/AASA se agrupan como en contrato marco; el resto por mandante de POWER
 const cliK=m=>{ const c=cliDeMandante(m); return c||nzc(m)||"(SIN CLIENTE)"; };
@@ -1045,7 +1082,7 @@ function entradas(){
   const C=(PW.data.cotizaciones||[]).map(c=>({k:"c",id:c.id,c,cli:cliK(c.mandante),cliN:cliNom(cliK(c.mandante),c.mandante),num:c.numero||"(sin N°)",rev:c.rev||"",proy:c.proyecto||"",estado:c.estado||"Borrador",tipo:c.tipo,fecha:c.fecha,guardado:c.guardado||"",neto:c.netoUF}));
   const A=archivadas().map(r=>({k:"a",id:"arch:"+r.id,r,cli:cliK(r.mandante),cliN:cliNom(cliK(r.mandante),r.mandante),num:r.numero||r.codigo||"(sin N°)",rev:r.rev||"",proy:r.proyecto||r.titulo||"",estado:"solo PDF",tipo:r.tipo,fecha:r.fecha,guardado:r.guardado||"",neto:r.neto}));
   // proyectos de POWER aún sin cotización (pedido del usuario 2026-11-25): aparecen bajo su cliente con el botón Cotizar
-  const conCot=new Set([...C.map(e=>e.c.proyId).filter(Boolean)]), cods=new Set([...C.map(e=>e.c.numero),...A.map(e=>e.num)].filter(Boolean));
+  const conCot=new Set([...C.map(e=>e.c.proyId),...A.map(e=>e.r.proyId)].filter(Boolean)), cods=new Set([...C.map(e=>e.c.numero),...A.map(e=>e.num)].filter(Boolean));
   const Pr=(PW.data.proyectos||[]).filter(p=>!conCot.has(p.id)&&!(p.codigo&&cods.has(p.codigo))).map(p=>({k:"p",id:"proy:"+p.id,p,cli:cliK(p.mandante),cliN:cliNom(cliK(p.mandante),p.mandante),num:p.codigo||"(sin código)",rev:"",proy:p.proyecto||"",estado:"Sin cotizar",tipo:"",fecha:p.creado,guardado:"",neto:null}));
   const ord=(a,b)=>String(b.guardado).localeCompare(String(a.guardado))||String(b.fecha||"").localeCompare(String(a.fecha||""));
   return [...[...C,...A].sort(ord),...Pr.sort(ord)];
@@ -1079,9 +1116,9 @@ function renderClientes(){
   renderFicha(L.find(e=>e.id===SELCOT));
 }
 const sigRev=r=>{ const A="ABCDEFGH", i=A.indexOf(r||""); return !r?"A":(i>=0&&i<A.length-1?A[i+1]:""); };
-const pdfsDe=e=>e.k==="a"?[e.r]:(REG||[]).filter(r=>r.cot===e.id);
-const emitidaYa=e=>pdfsDe(e).length>0||["Emitida","Aceptada","Rechazada"].includes(e.estado);
-const pdfFila=(r,ult)=>`<div><span>${ult?"<b>":""}${r.rev?"Rev. "+esc(r.rev):"Sin revisión"}${ult?"</b>":""} · emitido ${esc(r.guardado?new Date(r.guardado).toLocaleString("es-CL",{dateStyle:"short",timeStyle:"short"}):fechaTxt(r.fecha))}${r.neto!=null?" · "+f2(num(r.neto))+" UF":""}</span><span class="row"><button type="button" class="btn x" data-pv="${esc(r.id)}" style="color:var(--accent)">Ver</button><button type="button" class="btn x" data-pg="${esc(r.id)}" style="color:var(--accent)">Guardar…</button></span></div>`;
+const pdfsDe=e=>e.k==="a"?[e.r]:(REG||[]).filter(r=>r.cot===e.id||(e.c&&e.c.arch&&r.id===e.c.arch));
+const emitidaYa=e=>pdfsDe(e).some(r=>!r.externo)||["Emitida","Aceptada","Rechazada"].includes(e.estado);
+const pdfFila=(r,ult)=>`<div><span>${ult?"<b>":""}${r.externo?"Original externo ("+esc(r.archivo||"PDF")+")":r.rev?"Rev. "+esc(r.rev):"Sin revisión"}${ult?"</b>":""} · emitido ${esc(r.guardado?new Date(r.guardado).toLocaleString("es-CL",{dateStyle:"short",timeStyle:"short"}):fechaTxt(r.fecha))}${r.neto!=null?" · "+f2(num(r.neto))+" UF":""}</span><span class="row"><button type="button" class="btn x" data-pv="${esc(r.id)}" style="color:var(--accent)">Ver</button><button type="button" class="btn x" data-pg="${esc(r.id)}" style="color:var(--accent)">Guardar…</button></span></div>`;
 function renderFicha(e){
   const F=$("ficha"); if(!e){ F.innerHTML=""; return; }
   const P=pdfsDe(e), sel=["Borrador","Emitida","Aceptada","Rechazada"].map(x=>`<option${x===e.estado?" selected":""}>${x}</option>`).join("");
@@ -1090,7 +1127,8 @@ function renderFicha(e){
      <dl><dt>Cliente</dt><dd>${esc(p.mandante||"—")}</dd><dt>Proyecto</dt><dd>${esc(p.proyecto||"—")}</dd>
      <dt>Estado en POWER</dt><dd>${esc(p.estado||"—")}</dd><dt>Contacto</dt><dd>${esc(p.contacto||"—")}</dd>
      <dt>Ingreso</dt><dd>${esc(fechaTxt(p.creado))||"—"}</dd>${p.planta?`<dt>Planta</dt><dd>${esc(p.planta)}</dd>`:""}</dl>
-     <span class="hint">Este proyecto de POWER aún no tiene cotización guardada en el Cotizador (ni PDF en Archivo ING con su código), por eso no hay nada que modificar. Elija el formato para crearla:</span>
+     <span class="hint">Este proyecto de POWER aún no tiene cotización guardada en el Cotizador (ni PDF en Archivo ING con su código). Si la cotización se hizo fuera del Cotizador, adjunte su PDF para verla y pasarla al Cotizador; si no, elija el formato para crearla.</span>
+     <div class="acc"><button type="button" class="btn pri" data-fa="ext">Adjuntar cotización externa (PDF)…</button><input type="file" id="fExt" accept="application/pdf,.pdf" hidden></div>
      <b>Cotizar este proyecto como</b>
      <div class="acc">${cm?`<button type="button" class="btn pri" data-cz="marco" data-cli="${cm}">Contrato marco ${cm==="AASA"?"Arauco":"CMPC"}</button>`:""}<button type="button" class="btn${cm?"":" pri"}" data-cz="rapida">Express</button><button type="button" class="btn" data-cz="formal">Formal</button><button type="button" class="btn" data-cz="flexible">Flexible</button></div></div>`; return; }
   F.innerHTML=`<div class="ficha"><h3>${esc(e.num)}${e.rev?" · Rev. "+esc(e.rev):""}</h3>
@@ -1099,8 +1137,8 @@ function renderFicha(e){
    <dt>Estado</dt><dd>${e.k==="c"?`<select id="fEstado" aria-label="Estado">${sel}</select>`:"Solo PDF (Archivo ING)"}</dd>
    <dt>Fecha</dt><dd>${esc(fechaTxt(e.fecha))||"—"}</dd>${e.neto!=null&&e.neto!==""?`<dt>Neto</dt><dd>${f2(num(e.neto))} UF</dd>`:""}
    ${e.guardado?`<dt>Guardada</dt><dd>${esc(new Date(e.guardado).toLocaleString("es-CL",{dateStyle:"short",timeStyle:"short"}))}</dd>`:""}</dl>
-   <div class="acc"><button type="button" class="btn" data-fa="ver"${P.length?"":" disabled title=\"Aún no se emite un PDF. Use Modificar y luego Ver PDF\""}>Ver PDF</button><button type="button" class="btn pri" data-fa="mod">Modificar</button>${e.k==="c"?'<button type="button" class="btn" data-fa="base">Usar como base</button>':""}</div>
-   ${e.k==="a"?'<span class="hint">Solo existe el PDF en Archivo ING: Modificar la ingresa al Cotizador con N°, cliente, proyecto y fecha; los ítems hay que volver a escribirlos (no se leen del PDF).</span>':""}
+   <div class="acc"><button type="button" class="btn" data-fa="ver"${P.length?"":" disabled title=\"Aún no se emite un PDF. Use Modificar y luego Ver PDF\""}>Ver PDF</button><button type="button" class="btn pri" data-fa="mod">${e.k==="a"?"Pasar al cotizador":"Modificar"}</button>${e.k==="c"?'<button type="button" class="btn" data-fa="base">Usar como base</button>':""}</div>
+   ${e.k==="a"?'<span class="hint">Solo existe el PDF. «Pasar al cotizador» crea una cotización Flexible ligada al proyecto con el texto que se pueda leer del PDF (antecedentes, alcances, exclusiones y condiciones). Revísela; el cuadro de ítems y los montos se ingresan a mano. El PDF original queda archivado.</span>':""}
    ${revPend===e.id?`<div class="revq"><b>Esta cotización ya fue emitida.</b><span>El PDF emitido queda archivado en ambos casos.</span><div class="acc"><button type="button" class="btn" data-fa="corr">Corregir ${e.rev?"Rev. "+esc(e.rev):"esta versión"}</button>${sigRev(e.rev)?`<button type="button" class="btn pri" data-fa="nrev">Crear Rev. ${sigRev(e.rev)}</button>`:""}</div></div>`:""}
    <div class="pdfs"><b>PDF emitido${REG?"":" (cargando…)"}</b>${P.length?pdfFila(P[0],true)+(P.length>1?`<details><summary>Versiones anteriores (${P.length-1})</summary>${P.slice(1).map(r=>pdfFila(r,false)).join("")}</details>`:""):'<div><span class="hint">Ninguno todavía. Se archiva uno cada vez que usa Guardar PDF.</span></div>'}</div>
    ${e.k==="c"?`<details><summary>Más opciones</summary><div class="row" style="margin-top:8px"><button type="button" class="btn x" data-fa="del" style="color:var(--warn)">${borrarPend===e.id?"Clic otra vez para eliminar":"Eliminar cotización"}</button></div></details>`:""}</div>`;
@@ -1127,6 +1165,7 @@ function accionFicha(a){
   const e=entradas().find(x=>x.id===SELCOT); if(!e) return;
   if(a==="ver"){ const r=pdfsDe(e)[0]; if(r) pdfRegistro(r.id,"ver"); return; }
   if(e.k==="p"){ if(a==="mod") verFicha(".acc"); return; }   // proyecto sin cotización: no hay nada que abrir, se elige el formato con los botones Cotizar
+  if(a==="ext"){ $("fExt").click(); return; }
   if(e.k==="a"&&a==="mod"){ abrirArchivada(e.r.id); return; }
   const c=e.c;
   if(a==="mod"){ if(emitidaYa(e)){ revPend=e.id; renderFicha(e); verFicha(".revq"); return; } a="corr"; }
@@ -1501,7 +1540,8 @@ $("vClientes").addEventListener("click",e=>{ const b=e.target.closest("button");
   else if(d.cz){ const e=entradas().find(x=>x.id===SELCOT); if(e&&e.k==="p"){ const p=e.p; if(nuevaDe(d.cz,d.cli)!==false){ aplicarProyecto(p); toast("Cotización ligada a "+(p.codigo||"")+" · "+(p.proyecto||"")+"; se guarda sola en POWER"); } } }
   else if(d.pv) pdfRegistro(d.pv,"ver");
   else if(d.pg) pdfRegistro(d.pg,"guardar"); });
-$("vClientes").addEventListener("change",e=>{ if(e.target.id==="fEstado") cambiarEstado(e.target.value); });
+$("vClientes").addEventListener("change",e=>{ if(e.target.id==="fEstado") cambiarEstado(e.target.value);
+  if(e.target.id==="fExt"){ const x=entradas().find(y=>y.id===SELCOT); if(x&&x.k==="p") adjuntarExterna(x.p,e.target.files[0]); e.target.value=""; } });
 $("pdfClose").addEventListener("click",()=>{ $("pdfBox").hidden=true; $("pdfPages").innerHTML=""; VISTA_REG=null; });
 $("pdfDl").addEventListener("click",()=>VISTA_REG?guardarBlobPdf(VISTA_REG.blob,VISTA_REG.nombre):guardarPdfClick());
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("pdfBox").hidden) $("pdfClose").click(); });
