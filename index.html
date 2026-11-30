@@ -1209,8 +1209,12 @@ function abrirDesdeEnlace(){
 function all(){renderGuardadas();fillFields();renderTipo();renderItems();renderCat();renderPagos();renderExtras();updTotals();renderIngreso();renderPwState();renderFirma();renderDoc();}
 
 /* ---------------- carga de librerías (PDF) ---------------- */
-function loadScript(src, glob){ if(window[glob]) return Promise.resolve(window[glob]);
-  return new Promise((ok,fail)=>{const s=document.createElement("script");s.src=src;s.onload=()=>window[glob]?ok(window[glob]):fail(new Error("librería no disponible"));s.onerror=()=>fail(new Error("no se pudo cargar "+src));document.head.appendChild(s);}); }
+// si la descarga falla, reintenta 2 veces (corte momentáneo de red; pedido 2026-11-30)
+function loadScript(src, glob, n=0){ if(window[glob]) return Promise.resolve(window[glob]);
+  return new Promise((ok,fail)=>{const s=document.createElement("script");s.src=n?src+"?r="+n:src;
+    const mal=e=>{ s.remove(); if(n<2) setTimeout(()=>loadScript(src,glob,n+1).then(ok,fail),700*(n+1)); else fail(e); };
+    s.onload=()=>window[glob]?ok(window[glob]):mal(new Error("librería no disponible ("+src+")"));
+    s.onerror=()=>mal(new Error("no se pudo cargar "+src+". Revise la conexión a internet y recargue con Ctrl+F5"));document.head.appendChild(s);}); }
 const nombreArchivo=ext=>{const s=x=>String(x||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,"").slice(0,50);
   return `Cotizacion_${s(S.numero)||"sin_codigo"}_${s(S.proyecto)||"proyecto"}${S.rev?"-Rev"+S.rev:""}.${ext}`;};   // con la revisión: …-RevA.pdf (pedido del usuario 2026-11-25)
 function descargar(blob,nombre){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nombre;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast("Descargado: "+nombre);}
