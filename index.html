@@ -1224,7 +1224,9 @@ function descargar(blob,nombre){const a=document.createElement("a");a.href=URL.c
 // y el archivo no quedaba guardado; ahora se avisa y se ofrece descargarlo.
 // 2026-11-18: probado en DELLMAN (Chrome 157): la descarga normal con «Preguntar dónde guardar cada archivo» abre el «Guardar como»
 // clásico de Windows y SÍ guarda en carpetas de Dropbox; showSaveFilePicker no. Por eso Guardar PDF/Word van por descarga.
-const GUARDAR_DESCARGA=true;
+// 2026-12-01: el usuario eligió volver al «Guardar como» propio del navegador (igual que sus otras apps). Si una carpeta de Dropbox
+// cancela el guardado, noGuardado() avisa y ofrece descargar.
+const GUARDAR_DESCARGA=false;
 async function pedirArchivo(ext,desc,mime,nombre){
   if(GUARDAR_DESCARGA||!window.showSaveFilePicker) return null;
   const op={suggestedName:nombre||nombreArchivo(ext),types:[{description:desc,accept:{[mime]:["."+ext]}}]};
