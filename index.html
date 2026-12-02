@@ -1257,18 +1257,23 @@ function renderGuardadas(){ const v=document.body.dataset.view; if(v==="inicio")
 /* ---------------- Guardado automático en POWER (pedido del usuario 2026-11-11) ----------------
    - Los datos de la cotización se guardan solos 4 s después del último cambio, si hay sesión POWER y la cotización tiene proyecto o N°.
    - El PDF se archiva en el registro (y Archivo ING) solo al emitir: Guardar PDF, Guardar Word o Enviar por correo. */
-let autoT=null, autoBusy=false;
+let autoT=null, autoBusy=false, autoPend=false;
 const cotSinMeta=o=>{ const {id,guardado,netoUF,...r}=o||{}; return JSON.stringify(r); };
 function autoGuardar(){ if(DEMO||!PW.logged||!S.id) return; if(!(S.proyId||String(S.numero||"").trim())) return;
   clearTimeout(autoT); autoT=setTimeout(()=>guardarAuto(false),4000); }
 async function guardarAuto(forzar){
-  if(DEMO||!PW.logged||autoBusy) return false; clearTimeout(autoT);
+  if(DEMO||!PW.logged) return false; clearTimeout(autoT);
+  // si hay un guardado en curso, este cambio no se pierde: se guarda apenas termine el anterior (antes se descartaba)
+  if(autoBusy){ autoPend=true; return false; }
   const prev=(PW.data.cotizaciones||[]).find(c=>c.id===S.id); if(!forzar&&prev&&cotSinMeta(prev)===cotSinMeta(S)){ if(S.guardado) $("guardMsg").textContent=`Guardada ${new Date(S.guardado).toLocaleString("es-CL")}`; return true; }
   autoBusy=true;
   try{ const data={...S, netoUF:Math.round(totales().neto*100)/100, guardado:new Date().toISOString()}; delete data.id; await PW.put("cotizaciones",S.id,data); S.guardado=data.guardado; LS.set(KEY,S); renderGuardadas();
     $("guardMsg").textContent=`Guardada automáticamente en POWER · ${new Date(S.guardado).toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"})}`; return true; }
   catch(e){ $("guardMsg").textContent="No se pudo guardar en POWER: "+e.message+" (se reintenta con el próximo cambio)"; if(e.code==="auth") $("loginBox").hidden=false; return false; }
-  finally{ autoBusy=false; } }
+  finally{ autoBusy=false; if(autoPend){ autoPend=false; setTimeout(()=>guardarAuto(false),300); } } }
+// al cambiar de pestaña, minimizar o cerrar: guardar de inmediato lo pendiente (no esperar los 4 s)
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden"&&autoT){ guardarAuto(false); } });
+window.addEventListener("pagehide",()=>{ if(autoT) guardarAuto(false); });
 // al emitir (PDF, Word o correo): guarda la cotización y archiva el PDF en el registro
 async function emitida(blob){ if(DEMO||!PW.logged) return; if(S.estado==="Borrador"){ S.estado="Emitida"; $("estado").value="Emitida"; LS.set(KEY,S); }
   if(await guardarAuto(true)) await archivarPdf(S.guardado,blob); }
