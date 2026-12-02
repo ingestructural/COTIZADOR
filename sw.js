@@ -1,6 +1,6 @@
 /* Service worker — Cotizador ING. Página: primero la red (así llegan las versiones nuevas) y, sin conexión, la copia guardada.
    Datos (Supabase, UF): siempre por la red, nunca en caché. */
-const CACHE = 'cotizador-20261202-1300';
+const CACHE = 'cotizador-20261202-1700';
 const CORE = ['./', './index.html', './manifest.webmanifest', './logo-ing.png', './isotipo-ing.png', './cot-192.png', './cot-512.png'];
 // Librerías del PDF (pedido 2026-11-30: «no se pudo cargar html2pdf.bundle.min.js»). Se guardan al instalar y se sirven primero
 // desde la copia guardada, así Ver PDF / Guardar PDF funcionan aunque la red falle en ese momento. Cambian solo con un nuevo CACHE.
