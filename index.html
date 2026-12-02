@@ -558,8 +558,9 @@ const PW = (()=>{
       const r=await fetch(`${CFG.url}/rest/v1/docs?select=b64:data->>b64&col=eq.cotizaciones_pdf&id=eq.${encodeURIComponent(id)}`,{headers:hdr(true)});
       if(!r.ok) throw new Error("Error "+r.status); const j=await r.json(); if(!j[0]||!j[0].b64) throw new Error("PDF no encontrado"); return j[0].b64; },
     async del(col,id){ await ensure();
-      const r=await fetch(`${CFG.url}/rest/v1/docs?col=eq.${encodeURIComponent(col)}&id=eq.${encodeURIComponent(id)}`,{method:"DELETE",headers:hdr(true)});
-      if(!r.ok) throw new Error("Error "+r.status); cache[col]=(cache[col]||[]).filter(x=>x.id!==id); LS.set(K_C,cache); } };
+      const r=await fetch(`${CFG.url}/rest/v1/docs?col=eq.${encodeURIComponent(col)}&id=eq.${encodeURIComponent(id)}&select=id`,{method:"DELETE",headers:{...hdr(true),Prefer:"return=representation"}});
+      if(r.status===401) throw Object.assign(new Error("La sesión expiró"),{code:"auth"}); if(!r.ok) throw new Error("Error "+r.status);
+      const borr=await r.json().catch(()=>null); if(Array.isArray(borr)&&!borr.length) throw new Error("POWER no borró el registro (sin permiso o ya no existe)"); cache[col]=(cache[col]||[]).filter(x=>x.id!==id); LS.set(K_C,cache); } };
 })();
 function proyectosLista(){
   const P = PW.data.proyectos||[];
@@ -998,6 +999,7 @@ async function adjuntarExterna(p,f){
   if(!PW.logged) return pedirLogin(); if(f.size>12*1024*1024) return toast("El PDF pesa más de 12 MB; redúzcalo antes de adjuntarlo");
   try{ toast("Adjuntando PDF…"); const ts=new Date().toISOString(), id=ts.replace(/[^0-9]/g,"").slice(0,17)+"_ext_"+p.id;
     const meta={cot:"",numero:p.codigo||"",rev:"",estado:"Emitida",tipo:"externa",mandante:p.mandante||"",proyecto:p.proyecto||"",fecha:today(),guardado:ts,neto:null,documento:"",archivo:f.name,kb:Math.round(f.size/1024),externo:true,proyId:p.id};
+    try{ const X=extraerExterna(await textoPdf(f),{tIng:S.tIng,tProy:S.tProy}); if(X.total!=null&&!X.pesos) meta.neto=X.total; }catch(e){}   // valor del original en la ficha (2026-12-02)
     await PW.putPdf(id,{meta,b64:await blobB64(f)}); REG=REG||[]; REG.unshift({id,...meta}); SELCOT="arch:"+id; renderClientes();
     toast("Cotización externa adjunta. Use «Pasar al cotizador» para modificarla"); }
   catch(x){ toast("No se pudo adjuntar: "+x.message); } }
@@ -1339,8 +1341,16 @@ function renderFicha(e){
    ${e.k==="a"?'<span class="hint">Solo existe el PDF. «Pasar al cotizador» crea la cotización ligada al proyecto con todo lo que se lee del PDF: contacto, fecha, plazo, validez, ítems con HH o montos, total, forma de pago, alcances, exclusiones y condiciones. Lo que no se encuentre queda en blanco y marcado para revisar. Express es la recomendada: el alcance y las condiciones quedan en «C. Observaciones». El PDF original queda archivado.</span>':""}
    ${revPend===e.id?`<div class="revq"><b>Esta cotización ya fue emitida.</b><span>El PDF emitido queda archivado en ambos casos.</span><div class="acc"><button type="button" class="btn" data-fa="corr">Corregir ${e.rev?"Rev. "+esc(e.rev):"esta versión"}</button>${sigRev(e.rev)?`<button type="button" class="btn pri" data-fa="nrev">Crear Rev. ${sigRev(e.rev)}</button>`:""}</div></div>`:""}
    <div class="pdfs"><b>PDF emitido${REG?"":" (cargando…)"}</b>${P.length?pdfFila(P[0],true)+(P.length>1?`<details><summary>Versiones anteriores (${P.length-1})</summary>${P.slice(1).map(r=>pdfFila(r,false)).join("")}</details>`:""):'<div><span class="hint">Ninguno todavía. Se archiva uno cada vez que usa Guardar PDF.</span></div>'}</div>
-   ${e.k==="c"?`<details><summary>Más opciones</summary><div class="row" style="margin-top:8px"><button type="button" class="btn x" data-fa="del" style="color:var(--warn)">${borrarPend===e.id?"Clic otra vez para eliminar":"Eliminar cotización"}</button></div></details>`:""}</div>`;
+   ${e.k==="c"||(e.k==="a"&&e.r.externo)?`<details${borrarPend===e.id?" open":""}><summary>Más opciones</summary><div class="row" style="margin-top:8px"><button type="button" class="btn x" data-fa="del" style="color:var(--warn)">${borrarPend===e.id?"Clic otra vez para eliminar":e.k==="a"?"Eliminar PDF externo":"Eliminar cotización"}</button></div>${e.k==="c"&&extDe(e.c)?'<span class="hint">También se elimina el PDF externo con que se creó.</span>':""}</details>`:""}</div>`;
 }
+// PDF externo con que se creó una cotización (meta.externo); al borrar la cotización se borra también (2026-12-02: si no, volvía a aparecer en la lista)
+const extDe=c=>c&&c.arch&&(REG||[]).find(r=>r.id===c.arch&&r.externo);
+async function eliminarEntrada(e){
+  try{ if(e.k==="a"){ await PW.del("cotizaciones_pdf",e.r.id); REG=(REG||[]).filter(x=>x.id!==e.r.id); SELCOT=null; renderClientes(); toast("PDF externo eliminado"); return; }
+    const x=extDe(e.c); await PW.del("cotizaciones",e.id);
+    if(x){ await PW.del("cotizaciones_pdf",x.id); REG=REG.filter(r=>r.id!==x.id); }
+    if(S.id===e.id){S.guardado="";LS.set(KEY,S);} SELCOT=null; renderClientes(); toast(x?"Cotización y PDF externo eliminados":"Cotización eliminada (sus PDF emitidos siguen archivados)"); }
+  catch(x){ toast("No se pudo eliminar: "+x.message); } }
 function cargarCot(c){ const cat=S.cat; S=Object.assign(nueva(c.tipo),JSON.parse(JSON.stringify(c))); S.cat=cat; (c.items||[]).forEach(it=>agregarAlCatalogo(it.n)); }
 /* Importar cotización (2026-11-27): archivo {formato:"cotizador-ing", cotizacion:{...}} con los mismos campos que guarda el Cotizador.
    Se liga al proyecto de POWER por código o por mandante + proyecto; si no se encuentra, conserva N°/mandante/proyecto del archivo
@@ -1372,8 +1382,8 @@ function accionFicha(a){
     all(); if(a==="nrev") save(); else LS.set(KEY,S); ir("editor"); toast(a==="nrev"?`Rev. ${S.rev} creada; se guarda sola en POWER`:"Cotización abierta"); return; }
   if(a==="base"){ cargarCot(c); Object.assign(S,{id:uid(),estado:"Borrador",rev:"",guardado:"",proyId:"",numero:"",mandante:"",proyecto:"",contacto:"",fecha:today(),fechaIngreso:""}); delete S.arch;
     all(); LS.set(KEY,S); ir("editor"); $("buscaProy").focus(); toast("Copia lista con los mismos ítems y textos: elija el proyecto en POWER"); return; }
-  if(a==="del"){ if(borrarPend!==e.id){ borrarPend=e.id; renderFicha(e); setTimeout(()=>{ if(borrarPend===e.id){ borrarPend=null; if(SELCOT===e.id) renderFicha(e); } },5000); return; }
-    borrarPend=null; PW.del("cotizaciones",e.id).then(()=>{ if(S.id===e.id){S.guardado="";LS.set(KEY,S);} SELCOT=null; renderClientes(); toast("Cotización eliminada (sus PDF emitidos siguen archivados)"); }).catch(x=>toast("No se pudo eliminar: "+x.message)); }
+  if(a==="del"){ if(borrarPend!==e.id){ borrarPend=e.id; renderFicha(e); setTimeout(()=>{ if(borrarPend===e.id){ borrarPend=null; if(SELCOT===e.id) renderFicha(e); } },6000); return; }
+    borrarPend=null; eliminarEntrada(e); }
 }
 async function cambiarEstado(v){
   const e=entradas().find(x=>x.id===SELCOT); if(!e||e.k!=="c") return; const {id,...data}=e.c; data.estado=v;
