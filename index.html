@@ -1006,10 +1006,34 @@ async function adjuntarExterna(p,f){
 async function textoPdf(blob){
   const lib=await loadScript("pdfjs.min.js","pdfjsLib"); lib.GlobalWorkerOptions.workerSrc="pdfjs.worker.min.js";
   const pdf=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise, pages=[];
-  for(let n=1;n<=pdf.numPages;n++){ const tc=await (await pdf.getPage(n)).getTextContent(), rows=new Map();
+  let cotMeta=null; try{ const md=await pdf.getMetadata(), kw=String(md&&md.info&&md.info.Keywords||""); if(kw.startsWith("cotizador-ing:")) cotMeta=JSON.parse(decodeURIComponent(kw.slice(14))); }catch(e){}
+  for(let n=1;n<=pdf.numPages;n++){ const pg=await pdf.getPage(n), tc=await pg.getTextContent(), rows=new Map();
     tc.items.forEach(it=>{ if(!it.str||!it.str.trim()) return; const y=Math.round(it.transform[5]/3)*3; if(!rows.has(y)) rows.set(y,[]); rows.get(y).push(it); });
-    pages.push([...rows.entries()].sort((a,b)=>b[0]-a[0]).map(([,L])=>L.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(" ").replace(/\s+/g," ").trim()).filter(Boolean)); }
+    let P=[...rows.entries()].sort((a,b)=>b[0]-a[0]).map(([,L])=>L.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(" ").replace(/\s+/g," ").trim()).filter(Boolean);
+    if(!P.length&&!cotMeta){ try{ P=await ocrPagina(pg,n,pdf.numPages); }catch(e){ console.warn("OCR",e); } }
+    pages.push(P); }
+  if(OCR.w){ try{ await OCR.w.terminate(); }catch(e){} OCR.w=null; }
+  if(cotMeta) pages.cot=cotMeta;
   return pages; }
+/* OCR (2026-12-02): los PDF hechos con html2pdf (el propio Cotizador, entre otros) son una imagen por hoja y no traen texto.
+   Esas hojas se leen con Tesseract en español; los archivos van en /ocr (sin depender de otros sitios). Las palabras se
+   agrupan en filas por su altura, igual que el texto de un PDF normal. */
+const OCR={w:null};
+async function ocrPagina(pg,n,tot){
+  toast(`El PDF es una imagen: leyendo la hoja ${n} de ${tot} con OCR (puede tardar unos segundos)…`);
+  const T=await loadScript("ocr/tesseract.min.js","Tesseract");
+  if(!OCR.w) OCR.w=await T.createWorker("spa",1,{workerPath:new URL("ocr/worker.min.js",location.href).href,corePath:new URL("ocr/",location.href).href,langPath:new URL("ocr",location.href).href,gzip:true});
+  const vp=pg.getViewport({scale:2.6}), cv=document.createElement("canvas"); cv.width=vp.width; cv.height=vp.height; const cx=cv.getContext("2d");
+  await pg.render({canvasContext:cx,viewport:vp}).promise;
+  /* blanco y negro: el texto azul sobre gris de los cuadros se pierde si no; las franjas azules con letra blanca se invierten.
+     Calibrado con una Express del Cotizador (MAU-02-037-26): con esto lee datos, encabezado e ítems completos. */
+  const W=cv.width,H=cv.height, im=cx.getImageData(0,0,W,H), d=im.data, v=new Uint8ClampedArray(W*H);
+  for(let y=0;y<H;y++){ let k=0,x0=-1,x1=-1; for(let x=0;x<W;x++){ const i=(y*W+x)*4, r=d[i],b=d[i+2], mn=Math.min(r,d[i+1],b); v[y*W+x]=mn; if(b-r>60&&mn<200){ k++; if(x0<0)x0=x; x1=x; } }
+    if(k>W*0.2) for(let x=x0;x<=x1;x++) v[y*W+x]=255-v[y*W+x]; }
+  for(let k=0;k<W*H;k++){ const q=v[k]<170?0:255; d[k*4]=d[k*4+1]=d[k*4+2]=q; } cx.putImageData(im,0,0);
+  await OCR.w.setParameters({tessedit_pageseg_mode:"4",preserve_interword_spaces:"1"});
+  const {data}=await OCR.w.recognize(cv);
+  return String(data.text||"").split("\n").map(l=>l.replace(/[|\[\]]/g," ").replace(/\s+/g," ").trim()).filter(l=>l.length>1); }
 function leerCotizacion(pages){
   const cnt=new Map(); pages.forEach(P=>new Set(P).forEach(l=>cnt.set(l,(cnt.get(l)||0)+1)));
   const rep=l=>(pages.length>1&&cnt.get(l)>=2)||/^p[áa]g(ina)?\.?\s*\d+/i.test(l);   // encabezados y pies que se repiten
@@ -1026,6 +1050,7 @@ function leerCotizacion(pages){
   const cierre=/^(sin otro particular|atentamente|saluda\b|saludos|quedamos (atentos|a (su|la) disposici)|a la espera|esperando (que|su|una)|cordialmente)/i;
   const R={antecedentes:[],incluye:[],noIncluye:[],otras:[],_:[]}, OC=[]; let cur=null, hay=false, enOC=false, fin=false;
   L.forEach(l=>{ if(fin) return; if(cierre.test(l)){ fin=true; return; }
+    if(/^[A-ZÁÉÍÓÚÑ°º*. ]{3,30}:\s*\S/.test(l)){ cur=null; enOC=false; return; }   // rótulo del cuadro de datos (PLAZO EJECUCIÓN: 20 días…), no es título
     const h=l.length<80&&!(/\.$/.test(l)&&l.length>25)&&H.find(([re])=>re.test(l));
     if(h){ cur=h[1]; hay=true; enOC=/otras\s+condiciones/i.test(l); const m=l.match(h[0]), resto=l.slice(m[0].length).replace(/^[\s:.\-–]+/,""); if(resto.length>25&&cur!=="_"){ R[cur].push(resto); if(enOC) OC.push(resto); } return; }
     if(tNum(l)){ cur=null; enOC=false; return; }
@@ -1070,7 +1095,8 @@ function extraerExterna(pages,tar){
   for(const l of A){ const m=l.match(/\brev(?:\.|isi[oó]n)?\s*:?\s*([A-H])\b/i); if(m){ R.rev=m[1].toUpperCase(); break; } }
   // cliente, contacto y proyecto (rótulos «Cliente:», «Señores», «Atención:», «Proyecto:», «Obra:»…)
   L.forEach((l,i)=>{ let m;
-    if(!R.mandante&&(m=l.match(/^(cliente|mandante|empresa|raz[oó]n\s+social)\s*[:.]\s*(.{3,})$/i))) R.mandante=m[2].trim();
+    if(!R.mandante&&((m=l.match(/^(cliente|mandante|empresa|raz[oó]n\s+social)\s*[:.]\s*(.{3,})$/i))||(m=l.match(/^(CLIENTE|MANDANTE)\s+(.{3,})$/)))) R.mandante=m[2].trim();
+    if(!R.contacto&&(m=l.match(/^REF\s*[:.]\s*(.{2,})$/))&&!/cotizaci|oferta|propuesta|presupuesto/i.test(m[1])) R.contacto=sinTit(m[1]).replace(/\s+\.\s*/g,". ");
     if(!R.contacto&&(m=l.match(/^(atenci[oó]n|at\.|attn\.?|contacto|solicitante)\s*[:.]?\s*(.{3,})$/i))) R.contacto=sinTit(m[2]);
     if(!R.proyecto&&(m=l.match(/^(proyecto|obra|materia|asunto|ref(?:erencia)?\.?)\s*[:.]\s*(.{3,})$/i))&&!/^(cotizaci|oferta|propuesta|presupuesto)/i.test(m[2])) R.proyecto=m[2].trim();
     if(/^se[ñn]or(es|\(es\)|a|as)?\s*[:,]?\s*(.*)$/i.test(l)&&l.length<70){ const v=l.replace(/^se[ñn]or(es|\(es\)|a|as)?\s*[:,]?\s*/i,"").trim(), sig=v?[v]:[];
@@ -1100,6 +1126,7 @@ function extraerExterna(pages,tar){
   const tI=num(tar&&tar.tIng), tP=num(tar&&tar.tProy), cerca=(a,b)=>Math.abs(a-b)<=Math.max(0.02,Math.abs(b)*0.005);
   const filas=[]; let finTabla=false, sueltas=0;
   const tomarFila=(l,ix)=>{ const f=filaNum(l);
+    if(!f.n.length&&(/^[A-Z]\.\s+[A-ZÁÉÍÓÚ]/.test(l)||/entregables/i.test(l))){ finTabla=true; return; }
     if(!f.n.length){ if(!f.d) return; if(esTot(f.d)) { finTabla=true; return; }
       const prev=filas[filas.length-1];
       if(prev&&/^[a-záéíóúñ(]/.test(f.d)) { prev.n+=" "+f.d; sueltas=0; return; }
@@ -1108,6 +1135,7 @@ function extraerExterna(pages,tar){
     sueltas=0; if(f.pesos) R.pesos=true;
     if(esTot(f.d)||!f.d){ if(esTot(f.d)){ R.total=f.n[f.n.length-1]; finTabla=true; } return; }
     if(esIva(f.d)) return;
+    if(f.n.every(x=>!x)) return;   // fila vacía del cuadro (0,00)
     const prev=filas[filas.length-1]; let nombre=f.d;
     if(prev&&prev.sec&&prev.ix===ix-1&&/^[a-záéíóúñ(]/.test(f.d)){ nombre=prev.n+" "+f.d; filas.pop(); }
     const n=f.n, tot=n[n.length-1], it={n:nombre,hi:"",hp:"",uf:""};
@@ -1158,6 +1186,7 @@ function aplicarExterna(X,tipo,pdesde){
   const suma=S.items.reduce((a,it)=>a+itemUF(it),0), nIt=S.items.filter(it=>!esSec(it)).length;
   let notaIt=X.items.length?`${nIt} ítems`+(S.items.length>nIt?` y ${S.items.length-nIt} subtítulos`:""):"";
   let okIt=nIt>0&&!X.pesos;
+  if(X.total==null&&nIt) notaIt+=` · suma ${f2(suma)} UF (el PDF no muestra un total legible para comparar)`;
   if(X.total!=null&&nIt){ if(Math.abs(suma-X.total)<=0.01) notaIt+=` · suma ${f2(suma)} UF = total del PDF`; else { okIt=false; notaIt+=` · suma ${f2(suma)} UF y el PDF dice ${f2(X.total)}: revise`; } }
   fila("Cuadro de ítems",notaIt,marca("tItems",okIt),X.pesos?"montos en pesos":"");
   // forma de pago y textos
@@ -1170,7 +1199,7 @@ function aplicarExterna(X,tipo,pdesde){
     const sec=(t,a)=>a.length?["# "+t,...a]:[];
     S.obs=[...sec("Antecedentes",X.antecedentes),...sec("Alcance",X.incluye),...sec("No incluye",X.noIncluye),
       ...sec("Forma de pago",X.pagos.map(p=>`${p.pct} % ${/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]/.test(p.h)?p.h.charAt(0).toLowerCase()+p.h.slice(1):p.h}`.trim())),...sec("Validez de la oferta",X.validez?[`${X.validez} ${X.validezU}`]:[]),...sec("Otras condiciones",X.otras)].join("\n");
-    fila("Observaciones (alcance, exclusiones, condiciones)",[cta(0,X.incluye)&&"alcance "+cta(0,X.incluye),cta(0,X.noIncluye)&&"no incluye "+cta(0,X.noIncluye),cta(0,X.otras)&&"otras "+cta(0,X.otras)].filter(Boolean).join(" · "),true,"");
+    fila("Observaciones (alcance, exclusiones, condiciones)",[cta(0,X.incluye)&&"alcance "+cta(0,X.incluye),cta(0,X.noIncluye)&&"no incluye "+cta(0,X.noIncluye),cta(0,X.otras)&&"otras "+cta(0,X.otras)].filter(Boolean).join(" · ")||"El PDF no trae alcance ni condiciones",true,"");
   } else {
     fila("1. Antecedentes",cta(0,X.antecedentes),marca("antecedentes",X.antecedentes.length>0),"");
     fila("2.1 Incluye",cta(0,X.incluye),marca("incluye",X.incluye.length>0),"");
@@ -1178,6 +1207,17 @@ function aplicarExterna(X,tipo,pdesde){
     fila("5.4 Otras condiciones",cta(0,X.otras),marca("otras",X.otras.length>0),"");
   }
   S.revisar=rev; return {filas,notas:X.notas}; }
+// PDF emitido por el Cotizador (desde 2026-12-02): trae la cotización completa en sus propiedades; se toma tal cual
+function aplicarCotPdf(c,tipo){
+  const keepPw={proyId:S.proyId,numero:S.numero,mandante:S.mandante,proyecto:S.proyecto,arch:S.arch};
+  const C=JSON.parse(JSON.stringify(c)); delete C.id; delete C.estado; delete C.revisar; delete C.arch;
+  Object.assign(S,C); Object.keys(keepPw).forEach(k=>{ if(keepPw[k]) S[k]=keepPw[k]; });
+  if(tipo&&tipo!==S.tipo&&S.tipo!=="marco") S.tipo=tipo; S.estado="Borrador"; S.revisar=[];
+  (S.items||[]).forEach(it=>agregarAlCatalogo(it.n));
+  const M=totales();
+  return {filas:[{campo:"Origen",valor:"PDF emitido por el Cotizador: datos completos y exactos",ok:true,nota:""},
+    {campo:"Mandante",valor:S.mandante,ok:!!S.mandante,nota:""},{campo:"Proyecto",valor:S.proyecto,ok:!!S.proyecto,nota:""},
+    {campo:"Cuadro de ítems",valor:`${(S.items||[]).filter(it=>!esSec(it)).length} ítems · ${f2(M.neto)} UF`,ok:true,nota:""}],notas:[]}; }
 // marcas de revisión en el panel: se quitan al escribir en el campo
 function marcarRevision(){ document.querySelectorAll(".ed .rev").forEach(el=>el.classList.remove("rev")); (S.revisar||[]).forEach(id=>{ const el=$(id); if(el) el.classList.add("rev"); }); }
 function quitarRevision(id){ if(!S.revisar||!S.revisar.includes(id)) return; S.revisar=S.revisar.filter(x=>x!==id); const el=$(id); if(el) el.classList.remove("rev"); }
@@ -1203,7 +1243,8 @@ async function abrirArchivada(id,tipoSel){
   Object.assign(S,{arch:r.id, numero:cod||S.numero, rev:r.rev||"", estado:r.externo?"Borrador":(r.estado||S.estado), mandante:r.mandante||S.mandante, proyecto:r.proyecto||S.proyecto, fecha:iso(r.fecha)||S.fecha});
   if(r.documento==="B"||r.documento==="F") S.documento=r.documento;
   const conTexto=pages&&pages.some(P=>P.length); let res=null;
-  if(conTexto) res=aplicarExterna(extraerExterna(pages,{tIng:S.tIng,tProy:S.tProy}),tipo,!!p);
+  if(pages&&pages.cot) res=aplicarCotPdf(pages.cot,tipo);
+  else if(conTexto) res=aplicarExterna(extraerExterna(pages,{tIng:S.tIng,tProy:S.tProy}),tipo,!!p);
   all(); LS.set(KEY,S); ir("editor");
   const ok=await guardarAuto(true);
   const reg={blob,nombre:regNombre(r),titulo:archLabel(r)};
@@ -1445,11 +1486,34 @@ async function saveFailDescargar(){ const o=SAVEFAIL; if(!o) return; $("saveFail
   catch(e){ toast("No se pudo generar: "+e.message); } finally{ $("saveFailDl").disabled=false; } }
 async function pdfWorker(){
   const h2p=await loadScript("html2pdf.bundle.min.js","html2pdf");
+  const capa=capaTexto();   // posiciones del texto, medidas sobre la vista antes de generar
   const el=$("doc").cloneNode(true); el.removeAttribute("id"); el.querySelectorAll(".brk").forEach(x=>x.classList.remove("brk")); el.querySelectorAll(".fhandle").forEach(x=>x.remove()); el.querySelectorAll(".fimg").forEach(x=>{x.style.outline="none";x.removeAttribute("title");}); el.querySelectorAll(".page").forEach(p=>{p.style.boxShadow="none";p.style.margin="0";});
   el.querySelectorAll(".page").forEach(p=>p.style.height="10.97in");   // un poco menos que la hoja: evita hojas en blanco por redondeo
   el.querySelectorAll(".page:not(:last-child)").forEach(p=>p.style.pageBreakAfter="always");
-  return [h2p().set({margin:0,filename:nombreArchivo("pdf"),image:{type:"jpeg",quality:0.97},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:"in",format:"letter",orientation:"portrait"},pagebreak:{mode:["css","legacy"],avoid:["tr","h2","h3"]}}).from(el)];   // en arreglo: el worker de html2pdf es "thenable" y un await lo consumiría
+  return [h2p().set({margin:0,filename:nombreArchivo("pdf"),image:{type:"jpeg",quality:0.97},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:"in",format:"letter",orientation:"portrait"},pagebreak:{mode:["css","legacy"],avoid:["tr","h2","h3"]}}).from(el)
+    .toPdf().get("pdf").then(pdf=>ponerCapaTexto(pdf,capa))];   // en arreglo: el worker de html2pdf es "thenable" y un await lo consumiría
 }
+/* PDF con texto (pedido del usuario 2026-12-02): html2pdf dibuja cada hoja como imagen. Encima se escribe el mismo texto,
+   invisible y en su posición, para que el PDF se pueda buscar y copiar y el Cotizador lo lea sin OCR. Además los datos de
+   la cotización van en las propiedades del PDF (Keywords): al traerlo como externo se recupera exacto. */
+function capaTexto(){
+  const P=[...$("doc").querySelectorAll(".page")]; if(!P.length||!P[0].getBoundingClientRect().width) return null;
+  return P.map(pg=>{ const R=pg.getBoundingClientRect(), k=8.5/R.width, W=[], tw=document.createTreeWalker(pg,NodeFilter.SHOW_TEXT);
+    for(let n=tw.nextNode();n;n=tw.nextNode()){ const pe=n.parentElement; if(!pe||pe.closest("button,.fhandle,.laybar,script,style")) continue;
+      const cs=getComputedStyle(pe); if(cs.visibility==="hidden"||cs.display==="none") continue;
+      const t=n.textContent, re=/\S+/g; let m; while((m=re.exec(t))){ const r=document.createRange(); r.setStart(n,m.index); r.setEnd(n,m.index+m[0].length);
+        const b=r.getClientRects()[0]; if(!b||!b.width) continue; W.push({t:m[0],x:(b.left-R.left)*k,y:(b.top-R.top)*k,h:b.height*k,x1:(b.right-R.left)*k}); } }
+    // palabras seguidas de la misma línea forman un solo texto
+    W.sort((a,b)=>Math.abs(a.y-b.y)<a.h*0.4?a.x-b.x:a.y-b.y); const L=[];
+    W.forEach(w=>{ const l=L[L.length-1]; if(l&&Math.abs(l.y-w.y)<w.h*0.4&&w.x-l.x1<w.h*0.6){ l.t+=" "+w.t; l.x1=w.x1; } else L.push({...w}); });
+    return L; }); }
+function ponerCapaTexto(pdf,capa){
+  try{ if(capa){ const N=pdf.internal.getNumberOfPages();
+      capa.forEach((L,i)=>{ if(i>=N) return; pdf.setPage(i+1); pdf.setFont("helvetica","normal");
+        L.forEach(l=>{ pdf.setFontSize(Math.max(4,l.h*72*0.78)); pdf.text(l.t,l.x,l.y+l.h*0.8,{renderingMode:"invisible"}); }); }); }
+    const {cat,lay,guardado,...dat}=S;
+    pdf.setProperties({title:nombreArchivo("pdf").replace(/\.pdf$/,""),subject:"Cotización ING Estructural",creator:"Cotizador ING",keywords:"cotizador-ing:"+encodeURIComponent(JSON.stringify(dat))}); }
+  catch(e){ console.warn("capa de texto",e); } }
 /* Guardar PDF (pedido del usuario 2026-11-25): toda emisión lleva revisión (la primera queda Rev. A).
    Si la cotización ya tiene un PDF emitido, pregunta: misma revisión (reemplaza el archivado de esa revisión) o la siguiente. */
 let REEMPLAZA=false;
