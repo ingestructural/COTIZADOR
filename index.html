@@ -193,6 +193,10 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
 .mailbox{position:fixed;inset:0;z-index:30;background:rgba(10,15,20,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
 .mailbox .mb{background:var(--panel);color:var(--fg);border-radius:8px;padding:16px 18px;width:min(640px,100%);display:grid;gap:10px;box-shadow:0 6px 30px rgba(0,0,0,.35)}
 .mailbox textarea{min-height:150px}
+.ed .rev{outline:2px solid #e0a100;outline-offset:1px;background:#fff8e1}
+table.it input.uf{text-align:right}table.it input.uf.fijo{font-style:italic;color:#1a5fb4}
+table.imp{width:100%;border-collapse:collapse}table.imp td{padding:5px 6px;border-bottom:1px solid #e3e8ef;vertical-align:top}table.imp td:first-child{width:22px;font-weight:700}
+table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{color:#b26a00}table.imp tr.no td:last-child i{color:#b26a00}
 .mailbox .chips{display:flex;flex-wrap:wrap;gap:6px}
 .mailbox .chips button{font-size:.8rem;padding:3px 8px;border-radius:12px;border:1px solid #c5cfdc;background:#eef3fa;color:#1f3864;cursor:pointer}
 .mailbox .chips button .x{margin-left:6px;color:#8a94a3}
@@ -329,7 +333,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
       <label for="fecha">Fecha<input id="fecha" type="date"></label>
       <label for="numero">N° de cotización (código POWER)<input id="numero"></label>
       <div class="row" style="gap:6px;align-items:flex-end"><label for="plazo" style="flex:1">Plazo de ejecución<input id="plazo" type="number" min="0" step="1"></label>
-        <label for="plazoU" style="width:110px">Unidad<select id="plazoU"><option>días</option><option>días hábiles</option><option>semanas</option></select></label></div>
+        <label for="plazoU" style="width:110px">Unidad<select id="plazoU"><option>días</option><option>días hábiles</option><option>semanas</option><option>meses</option></select></label></div>
       <label for="estado">Estado<select id="estado"><option>Borrador</option><option>Emitida</option><option>Aceptada</option><option>Rechazada</option></select></label>
       <label for="rev">Revisión<select id="rev"><option value="">—</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option><option>H</option></select></label>
     </div>
@@ -343,7 +347,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
       <tbody></tbody>
       <tfoot><tr class="sumrow"><td id="sumLbl">Total neto</td><td class="n" id="sumHi"></td><td class="n" id="sumHp"></td><td class="t" id="sumUF"></td><td></td></tr></tfoot>
     </table>
-    <p class="hint" style="margin:4px 0 0">Un ítem sin HH (0 de ingeniería y 0 de proyecto) se imprime como subtítulo de sección que agrupa los ítems siguientes, sin HH ni monto. También sirve escribirlo con «#» al inicio (p. ej. «# NAVE PROCESOS»).</p>
+    <p class="hint" style="margin:4px 0 0">La columna UF se calcula con las HH; si escribe un monto, ese monto manda (en cursiva). Un ítem sin HH ni monto se imprime como subtítulo de sección que agrupa los ítems siguientes, sin HH ni monto. También sirve escribirlo con «#» al inicio (p. ej. «# NAVE PROCESOS»).</p>
     <datalist id="dlCat"></datalist>
     <div class="row"><button type="button" class="btn" id="addItem">Agregar ítem</button><button type="button" class="btn" id="editItem">Editar ítem</button><button type="button" class="btn" id="delItem" style="color:var(--warn)">Eliminar ítem</button></div>
     <div class="hint" style="font-weight:600;margin:10px 0 4px">Entregables (cantidad)</div>
@@ -361,6 +365,11 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
       <div class="cat"><table class="it" id="tCat"><thead><tr><th>Ítem</th><th>Planos A1</th><th>MDC/Inf.</th><th>EETT</th><th></th></tr></thead><tbody></tbody></table></div>
       <button type="button" class="btn" id="addCat" style="margin-top:8px">Agregar al catálogo</button>
     </details>
+  </fieldset>
+
+  <fieldset data-only="rapida">
+    <legend>Observaciones y condiciones (opcional)</legend>
+    <label for="obs">Se imprimen bajo el cuadro como «C. Observaciones». Una línea por punto; una línea con «#» al inicio es un subtítulo.<textarea id="obs" placeholder="# Forma de pago&#10;50 % al inicio, contra orden de compra"></textarea></label>
   </fieldset>
 
   <fieldset data-only="marco">
@@ -431,6 +440,11 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem}
   <div class="hint" id="revTxt" style="font-size:.95rem"></div>
   <div class="row"><button type="button" class="btn" id="revMisma"></button><button type="button" class="btn pri" id="revNueva"></button><span style="flex:1"></span><button type="button" class="btn x" id="revX">Cancelar</button></div>
 </div></div>
+<div class="mailbox" id="impBox" hidden><div class="mb" role="dialog" aria-labelledby="impTit" style="width:min(720px,100%)">
+  <b id="impTit" style="font-size:1.15rem"></b>
+  <div id="impTxt" style="font-size:.95rem"></div>
+  <div class="row"><button type="button" class="btn" id="impPdf">Ver PDF original</button><span style="flex:1"></span><button type="button" class="btn pri" id="impOk">Revisar en el editor</button></div>
+</div></div>
 <div class="mailbox" id="mailBox" hidden><div class="mb" role="dialog" aria-labelledby="mailTit">
   <b id="mailTit" style="font-size:1.1rem">Enviar cotización por correo</b>
   <div class="hint" id="mailHint"></div>
@@ -481,7 +495,7 @@ function nueva(tipo){return {
  tipo:tipo||"rapida", proyId:"", numero:"", mandante:"", proyecto:"", contacto:"", fecha:today(), fechaIngreso:"", plazo:"", plazoU:"días",
  items:[{n:"",hi:"",hp:""}], tIng:1.22, tProy:0.75, cat:CAT0.map(c=>({...c})),
  validez:30, validezU:"días", antecedentes:TPL.antecedentes, incluye:"", noIncluye:TPL.noIncluye.join("\n"), ex2:[],
- valorUF:"", iva:19, documento:"F", conCLP:"no", cm:null, lay:{}, firmar:false, pagos:[], plazoTxt:"", otras:TPL.otras.join("\n"), ex5:[]
+ valorUF:"", iva:19, documento:"F", conCLP:"no", cm:null, lay:{}, firmar:false, pagos:[], plazoTxt:"", otras:TPL.otras.join("\n"), ex5:[], obs:"", revisar:[]
 };}
 function ejemplo(){const s=nueva("rapida");Object.assign(s,{proyId:"ej1",mandante:EJEMPLOS[0].mandante,proyecto:EJEMPLOS[0].proyecto,contacto:EJEMPLOS[0].contacto,plazo:3,
  items:[{n:"Modelación 3D",hi:3,hp:2},{n:"Verificación Estructural",hi:5,hp:0},{n:"Elaboración memoria de cálculo",hi:3,hp:1}]});return s;}
@@ -606,12 +620,14 @@ function renderIngreso(){ const r=$("fechaIngRow"); r.hidden=!S.fechaIngreso||S.
 /* ---------------- cálculo ---------------- */
 // ítem que empieza con «#» = subtítulo de sección en el cuadro (sin HH ni monto), p. ej. «# NAVE PROCESOS» (2026-11-27)
 // también es subtítulo un ítem con nombre y 0 HH de ingeniería y 0 HH de proyecto (o en blanco): resume los ítems siguientes (pedido del usuario 2026-11-30)
-const esSec=it=>{ const n=String(it&&it.n||"").trim(); return !!n&&(/^#/.test(n)||(!num(it.hi)&&!num(it.hp))); }, secTxt=it=>String(it.n).trim().replace(/^#+\s*/,"").toLocaleUpperCase("es-CL"); // subtítulo siempre en mayúsculas (pedido 2026-11-30)
+const esSec=it=>{ const n=String(it&&it.n||"").trim(); return !!n&&(/^#/.test(n)||(!num(it.hi)&&!num(it.hp)&&!num(it.uf))); }, secTxt=it=>String(it.n).trim().replace(/^#+\s*/,"").toLocaleUpperCase("es-CL"); // subtítulo siempre en mayúsculas (pedido 2026-11-30)
 // ítem con HH: solo la primera letra en mayúscula (pedido 2026-11-30). Se respetan siglas (p. ej. AISC, 3D) salvo que todo el nombre venga en mayúsculas.
 const itemTxt=it=>{ const n=String(it&&it.n||"").trim().replace(/\s+/g," "); if(!n) return n; const todoMay=n===n.toLocaleUpperCase("es-CL")&&/\p{L}{4}/u.test(n);
   const t=n.split(" ").map(w=>(/\d/.test(w)||(!todoMay&&/\p{Lu}{2}/u.test(w)&&w===w.toLocaleUpperCase("es-CL")))?w:w.toLocaleLowerCase("es-CL")).join(" ");
   return t.charAt(0).toLocaleUpperCase("es-CL")+t.slice(1); };
-function itemUF(it){return String(it.n||"").trim()&&!esSec(it)?num(it.hi)*num(S.tIng)+num(it.hp)*num(S.tProy):0}
+// monto fijo del ítem (2026-12-02): si el ítem tiene «uf» escrito, ese monto manda sobre HH × tarifa (ítems leídos de una cotización externa)
+const ufHH=it=>num(it.hi)*num(S.tIng)+num(it.hp)*num(S.tProy), ufFijo=it=>String(it&&it.uf!=null?it.uf:"").trim()!==""&&num(it.uf)>0;
+function itemUF(it){return String(it.n||"").trim()&&!esSec(it)?(ufFijo(it)?num(it.uf):ufHH(it)):0}
 function totales(){
   const neto=S.tipo==="marco"?marcoCalc().neto:S.items.reduce((s,it)=>s+itemUF(it),0), ent={p:0,m:0,e:0};
   S.items.forEach(it=>{const n=String(it.n||"").trim().toLowerCase(); const c=n&&S.cat.find(c=>String(c.n).trim().toLowerCase()===n); if(c){ent.p+=num(c.p);ent.m+=num(c.m);ent.e+=num(c.e)}});
@@ -621,7 +637,7 @@ function totales(){
 }
 
 /* ---------------- editor ---------------- */
-const FIELDS=["estado","rev","plazoU","validezU","mandante","proyecto","contacto","fecha","numero","plazo","tIng","tProy","validez","antecedentes","incluye","noIncluye","valorUF","iva","documento","conCLP","ent_p","ent_m","ent_e","plazoTxt","otras"];
+const FIELDS=["estado","rev","plazoU","validezU","mandante","proyecto","contacto","fecha","numero","plazo","tIng","tProy","validez","antecedentes","incluye","noIncluye","valorUF","iva","documento","conCLP","ent_p","ent_m","ent_e","plazoTxt","otras","obs"];
 function fillFields(){FIELDS.forEach(k=>{$(k).value=S[k]??""}); renderListaProy();}
 function renderListaProy(){
   const q=$("buscaProy").value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
@@ -648,7 +664,7 @@ function renderItems(){
     <td><input autocomplete="off" id="it-n-${i}" data-i="${i}" data-k="n" value="${esc(it.n)}" aria-label="Ítem ${i+1}"></td>
     <td class="n" style="width:64px"><input id="it-hi-${i}" data-i="${i}" data-k="hi" inputmode="decimal" value="${esc(it.hi)}" aria-label="HH ingeniero ítem ${i+1}"></td>
     <td class="n" style="width:64px"><input id="it-hp-${i}" data-i="${i}" data-k="hp" inputmode="decimal" value="${esc(it.hp)}" aria-label="HH proyectista ítem ${i+1}"></td>
-    <td class="t" id="it-t-${i}">${f2(itemUF(it))}</td>
+    <td class="t" style="width:78px"><input id="it-t-${i}" data-i="${i}" data-k="uf" inputmode="decimal" class="uf${ufFijo(it)?" fijo":""}" value="${ufFijo(it)?esc(it.uf):""}" placeholder="${f2(ufHH(it))}" aria-label="UF ítem ${i+1}" title="Se calcula con las HH. Si escribe un monto, ese monto manda (así quedan los ítems leídos de una cotización externa)."></td>
     <td><button type="button" class="btn x" data-del="${i}" aria-label="Quitar ítem">✕</button></td></tr>`).join("");
 }
 function renderCat(){
@@ -682,7 +698,7 @@ function updPagoSum(){
   $("pctSum").className="hint"+(bad?" w":"");
 }
 function updTotals(){
-  S.items.forEach((it,i)=>{const el=$("it-t-"+i);if(el)el.textContent=f2(itemUF(it))});
+  S.items.forEach((it,i)=>{const el=$("it-t-"+i); if(!el) return; el.placeholder=f2(ufHH(it)); el.classList.toggle("fijo",ufFijo(it)); if(document.activeElement!==el) el.value=ufFijo(it)?it.uf:""; });
   const t=totales();
   ["p","m","e"].forEach(k=>{ const el=$("ent_"+k); if(el) el.placeholder=String(t.auto[k]); });
   $("sumLbl").textContent=S.documento==="B"?"Total bruto (UF)":"Total neto (UF)"; $("sumHi").textContent=f1(t.hi); $("sumHp").textContent=f1(t.hp); $("sumUF").textContent=f2(t.neto);
@@ -870,7 +886,13 @@ function seccion(tit,items,phT,tag="h3"){ const L=items.length?items:[null];
 const HDR_MARCO=()=>hdr(T().titulo,"Contrato marco "+esc(T().nombre)+((S.cm&&S.cm.of.contrato)?" · "+esc(S.cm.of.contrato):""));
 const HDR_RAPIDA=()=>hdr("J. GERMÁN AGUILERA HAFNER","Ingeniero Civil · Ingeniería Estructural");
 const HDR_FORMAL=()=>hdr("COTIZACIÓN DE SERVICIOS DE INGENIERÍA",val(S.proyecto,"proyecto"));
-function bloquesRapida(M){ return [{html:`<div style="text-align:center;font-weight:700;font-size:1.15em;color:#1f3864;letter-spacing:.02em;margin:0 0 10px">COTIZACIÓN SERVICIOS DE INGENIERÍA</div>`+tablaDatos()}, ...cuadroBloques(M), {html:firma()}]; }
+function bloquesRapida(M){ return [{html:`<div style="text-align:center;font-weight:700;font-size:1.15em;color:#1f3864;letter-spacing:.02em;margin:0 0 10px">COTIZACIÓN SERVICIOS DE INGENIERÍA</div>`+tablaDatos()}, ...cuadroBloques(M), ...obsBloques(), {html:firma()}]; }
+// C. Observaciones de la Express (2026-12-02): solo si hay texto; «#» = subtítulo. Cada subtítulo va junto a su primera línea.
+function obsBloques(){ const L=lines(S.obs); if(!L.length) return [];
+  const B=[]; let pend=`<div class="band">C. OBSERVACIONES</div>`;
+  L.forEach(l=>{ if(/^#/.test(l)){ pend+=`<h3>${esc(l.replace(/^#+\s*/,""))}</h3>`; return; }
+    B.push({html:pend+`<ul style="margin-top:${pend?"4pt":"0"};margin-bottom:0"><li>${esc(l)}</li></ul>`}); pend=""; });
+  if(pend) B.push({html:pend}); return B; }
 // valor y plazo de la portada: salen del panel (cuadro de ítems y plazo de ejecución)
 function valorTxt(M){ return M.t.neto?`${f2(M.t.neto)} UF ${M.bol?"(bruto, boleta de honorarios)":"neto"}`:""; }
 function plazoTxt(){ return S.plazo?`${S.plazo} ${S.plazoU||"días"}`:""; }
@@ -1010,25 +1032,183 @@ function leerCotizacion(pages){
   if(!hay) R.antecedentes=L.slice();
   const limpia=A=>{ const o=[]; A.forEach(l=>{ l=l.replace(/^[•●◦▪■\-–]\s*/,"").trim(); if(!l) return; const q=o[o.length-1]; if(q&&!/[.:;]$/.test(q)&&/^[a-záéíóúñ(]/.test(l)) o[o.length-1]=q+" "+l; else o.push(l); }); return o; };
   const T=L.join("\n"), m=T.match(/total[^\n]{0,60}?(\d{1,3}(?:\.\d{3})*,\d{1,2}|\d+(?:,\d{1,2})?)\s*UF/i)||T.match(/(\d{1,3}(?:\.\d{3})*,\d{1,2})\s*UF/i);
-  return {antecedentes:limpia(R.antecedentes),incluye:limpia(R.incluye),noIncluye:limpia(R.noIncluye),otras:limpia(R.otras),total:m?m[1]:""}; }
-async function abrirArchivada(id){
+  return {antecedentes:limpia(R.antecedentes),incluye:limpia(R.incluye),noIncluye:limpia(R.noIncluye),otras:limpia(R.otras),total:m?m[1]:"",hay}; }
+/* ---------------- Lectura completa de una cotización externa (pedido del usuario 2026-12-02) ----------------
+   Además de los textos (leerCotizacion), toma del PDF: cliente, contacto, proyecto, fecha, N°, revisión, plazo, validez,
+   ítems con HH o montos, total, forma de pago y documento de cobro. Solo copia lo que está escrito en el PDF:
+   lo que no se encuentra queda en blanco y marcado para revisión (no se inventan datos). */
+const MESES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+function numCL(t){ t=String(t||"").replace(/[\s$]/g,"").replace(/UF$/i,"");
+  if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t=t.replace(/\./g,"").replace(",",".");
+  else if(/^\d+,\d+$/.test(t)) t=t.replace(",",".");
+  else if(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t=t.replace(/,/g,"");
+  else if(!/^\d+(\.\d+)?$/.test(t)) return null;
+  const x=parseFloat(t); return isFinite(x)?x:null; }
+const fmtN=x=>String(Math.round(x*100)/100).replace(".",",");
+// separa una fila «descripción  n1  n2  n3» en texto y números del final (ignora «UF», «$», «-»)
+function filaNum(l){ const T=l.split(/\s+/), n=[]; let pesos=false;
+  while(T.length>1){ const t=T[T.length-1];
+    if(/^(UF|\$|-|—|–)$/i.test(t)){ if(t==="$") pesos=true; T.pop(); continue; }
+    const v=numCL(t); if(v==null) break; if(/^\$/.test(t)) pesos=true; n.unshift(v); T.pop();
+    if(T.length&&T[T.length-1]==="$"){ pesos=true; T.pop(); } }
+  let d=T.join(" ").replace(/^(\d+(\.\d+)*[.)]?|[a-z]\))\s+(?=\S)/i,"").replace(/[\s:.\-–]+$/,"").trim();
+  return {d,n,pesos}; }
+function extraerExterna(pages,tar){
+  const base=leerCotizacion(pages), A=pages.flat(), cnt=new Map(); pages.forEach(P=>new Set(P).forEach(l=>cnt.set(l,(cnt.get(l)||0)+1)));
+  const L=A.filter(l=>!((pages.length>1&&cnt.get(l)>=2)||/^p[áa]g(ina)?\.?\s*\d+/i.test(l)));
+  const R={...base, mandante:"", contacto:"", proyecto:"", numero:"", rev:"", fecha:"", plazo:"", plazoU:"", validez:"", validezU:"", documento:"", items:[], total:null, pesos:false, pagos:[], notas:[]};
+  const usadas=new Set(), sinTit=s=>s.replace(/^(sr\.?|sra\.?|srta\.?|se[ñn]or(a|ita)?|don|do[ñn]a)\s+/i,"").trim();
+  // fecha: «15 de octubre de 2026» o 15-10-2026 / 15/10/2026 (primero en una línea con «fecha»)
+  const fLarga=l=>{ const m=l.match(new RegExp("\\b(\\d{1,2})\\s+de\\s+("+MESES.join("|")+")\\s+(?:de|del)\\s+(\\d{4})","i")); return m?`${m[3]}-${String(MESES.indexOf(m[2].toLowerCase())+1).padStart(2,"0")}-${m[1].padStart(2,"0")}`:""; };
+  const fCorta=l=>{ const m=l.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})\b/); return m&&+m[2]>=1&&+m[2]<=12&&+m[1]>=1&&+m[1]<=31?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:""; };
+  for(const l of [...A.filter(l=>/fecha/i.test(l)),...A]){ R.fecha=fLarga(l)||fCorta(l); if(R.fecha) break; }
+  // N° y revisión
+  for(const l of A){ const m=l.match(/(?:cotizaci[oó]n|oferta|propuesta|presupuesto)\s*(?:n[°ºo]\.?|nro\.?|n[úu]mero|#)\s*:?\s*([A-Z0-9][A-Z0-9\-\/.]*[A-Z0-9])/i); if(m){ R.numero=m[1]; break; } }
+  if(!R.numero){ const m=A.join(" ").match(/\b[A-Z]{2,5}-\d{2}-\d{3}-\d{2}\b/); if(m) R.numero=m[0]; }
+  for(const l of A){ const m=l.match(/\brev(?:\.|isi[oó]n)?\s*:?\s*([A-H])\b/i); if(m){ R.rev=m[1].toUpperCase(); break; } }
+  // cliente, contacto y proyecto (rótulos «Cliente:», «Señores», «Atención:», «Proyecto:», «Obra:»…)
+  L.forEach((l,i)=>{ let m;
+    if(!R.mandante&&(m=l.match(/^(cliente|mandante|empresa|raz[oó]n\s+social)\s*[:.]\s*(.{3,})$/i))) R.mandante=m[2].trim();
+    if(!R.contacto&&(m=l.match(/^(atenci[oó]n|at\.|attn\.?|contacto|solicitante)\s*[:.]?\s*(.{3,})$/i))) R.contacto=sinTit(m[2]);
+    if(!R.proyecto&&(m=l.match(/^(proyecto|obra|materia|asunto|ref(?:erencia)?\.?)\s*[:.]\s*(.{3,})$/i))&&!/^(cotizaci|oferta|propuesta|presupuesto)/i.test(m[2])) R.proyecto=m[2].trim();
+    if(/^se[ñn]or(es|\(es\)|a|as)?\s*[:,]?\s*(.*)$/i.test(l)&&l.length<70){ const v=l.replace(/^se[ñn]or(es|\(es\)|a|as)?\s*[:,]?\s*/i,"").trim(), sig=v?[v]:[];
+      for(let j=i+1;j<L.length&&j<=i+3&&!/^(presente|atenci|at\.|attn|ref|de nuestra|estimad|proyecto|obra)/i.test(L[j]);j++) sig.push(L[j]);
+      sig.forEach(x=>{ if(/^(sr\.?|sra\.?|srta\.?|don|do[ñn]a)\s/i.test(x)){ if(!R.contacto) R.contacto=sinTit(x); } else if(!R.mandante&&x.length<80) R.mandante=x; }); } });
+  // plazo y validez: número y unidad en la línea del rótulo o en las 2 siguientes
+  const buscaN=(re,unid)=>{ for(let i=0;i<L.length;i++) if(re.test(L[i])) for(let j=i;j<=i+2&&j<L.length;j++){ const m=L[j].match(unid); if(m){ usadas.add(L[j]); return m; } } return null; };
+  let m=buscaN(/plazo/i,/\(?(\d+)\)?\s*(d[ií]as\s+h[aá]biles|d[ií]as|semanas|meses)/i);
+  if(m){ R.plazo=m[1]; R.plazoU=/h[aá]biles/i.test(m[2])?"días hábiles":/semana/i.test(m[2])?"semanas":/mes/i.test(m[2])?"meses":"días"; }
+  m=buscaN(/validez|vigencia/i,/\(?(\d+)\)?\s*(d[ií]as(?:\s+corridos)?|semanas)/i);
+  if(m){ R.validez=m[1]; R.validezU=/semana/i.test(m[2])?"semanas":/corridos/i.test(m[2])?"días corridos":"días"; }
+  // forma de pago: porcentajes con su hito (no IVA)
+  const segPago=l=>l.split(/;|\.\s+(?=[A-ZÁÉÍÓÚÑ0-9])/).forEach(sg=>{ const q=sg.match(/(\d{1,3}(?:[.,]\d+)?)\s*%/); if(!q||/iva|retenci/i.test(sg)) return;
+    let h=sg.replace(q[0],"").replace(/^[\s•●▪\-–]*(forma\s+de\s+pago|condiciones\s+de\s+pago)?\s*[:\-–]?\s*/i,"").replace(/^(del?\s+(valor|total|monto)(\s+total)?|del?\s+la\s+cotizaci[oó]n)\s*/i,"").replace(/[\s,.;:]+$/,"").replace(/\s+/g," ").trim();
+    h=h.charAt(0).toUpperCase()+h.slice(1); const pct=numCL(q[1]); if(pct>0&&pct<=100) R.pagos.push({pct:fmtN(pct),h}); });
+  const iPago=L.findIndex(l=>/(forma|condiciones)\s+de\s+pago/i.test(l));
+  if(iPago>=0){ for(let j=iPago;j<L.length&&j<iPago+8;j++){ const l=L[j]; if(j>iPago&&(/^(\d+(\.\d+)*[.)]?\s+)?[A-ZÁÉÍÓÚ][^%]{0,60}$/.test(l)&&!/%/.test(l))) break; if(/%/.test(l)){ segPago(l); usadas.add(l); } } }
+  if(!R.pagos.length) L.forEach(l=>{ if(/%/.test(l)&&/(anticipo|pago|contra|entrega|inicio|aprobaci|avance|saldo)/i.test(l)&&!/iva/i.test(l)){ segPago(l); usadas.add(l); } });
+  const sp=R.pagos.reduce((a,p)=>a+num(p.pct),0); if(R.pagos.length&&Math.abs(sp-100)>0.01) R.notas.push(`Los hitos de pago del PDF suman ${fmtN(sp)} %.`);
+  // documento de cobro
+  const TT=A.join("\n"); if(/boleta\s+de\s+honorarios/i.test(TT)) R.documento="B"; else if(/(\+|m[aá]s)\s*IVA\b|afect[oa]s?\s+a\s+IVA|\bIVA\s*\(?\s*19/i.test(TT)) R.documento="F";
+  // cuadro de ítems: desde un encabezado (Ítem / Descripción … Total / UF / HH) hasta la fila del total
+  const esTot=d=>/^(total|sub-?total|neto|valor\s+total|monto\s+total|suma)\b/i.test(d), esIva=d=>/^(iva|impuesto)\b/i.test(d);
+  const iH=L.findIndex(l=>l.length<140&&/((^|\s)[íi]tems?(\s|$)|descripci[oó]n|actividad|partida|concepto)/i.test(l)&&/(total|\bUF\b|valor|monto|\bhh\b|horas|precio)/i.test(l));
+  const hd=iH>=0?L[iH]:"", conHH=/\bhh\b|horas|h\.h/i.test(hd), ingProy=conHH&&/ing/i.test(hd)&&/proy/i.test(hd), conCant=/cant/i.test(hd);
+  if(/\$|CLP|pesos/i.test(hd)) R.pesos=true;
+  const tI=num(tar&&tar.tIng), tP=num(tar&&tar.tProy), cerca=(a,b)=>Math.abs(a-b)<=Math.max(0.02,Math.abs(b)*0.005);
+  const filas=[]; let finTabla=false, sueltas=0;
+  const tomarFila=(l,ix)=>{ const f=filaNum(l);
+    if(!f.n.length){ if(!f.d) return; if(esTot(f.d)) { finTabla=true; return; }
+      const prev=filas[filas.length-1];
+      if(prev&&/^[a-záéíóúñ(]/.test(f.d)) { prev.n+=" "+f.d; sueltas=0; return; }
+      if(++sueltas>2||f.d.length>70||(H_SEC.test(l)&&!/^[A-ZÁÉÍÓÚÑ0-9 .,()\-]+$/.test(f.d))) { finTabla=true; filas.splice(filas.length-sueltas+1); return; }
+      filas.push({n:f.d,sec:true,ix}); return; }
+    sueltas=0; if(f.pesos) R.pesos=true;
+    if(esTot(f.d)||!f.d){ if(esTot(f.d)){ R.total=f.n[f.n.length-1]; finTabla=true; } return; }
+    if(esIva(f.d)) return;
+    const prev=filas[filas.length-1]; let nombre=f.d;
+    if(prev&&prev.sec&&prev.ix===ix-1&&/^[a-záéíóúñ(]/.test(f.d)){ nombre=prev.n+" "+f.d; filas.pop(); }
+    const n=f.n, tot=n[n.length-1], it={n:nombre,hi:"",hp:"",uf:""};
+    if(ingProy&&n.length>=3){ it.hi=fmtN(n[0]); it.hp=fmtN(n[1]); if(!(tI||tP)||!cerca(n[0]*tI+n[1]*tP,tot)) it.uf=fmtN(tot); }
+    else if(ingProy&&n.length===2){ if(tI&&cerca(n[0]*tI,tot)) it.hi=fmtN(n[0]); else if(tP&&cerca(n[0]*tP,tot)) it.hp=fmtN(n[0]); else it.uf=fmtN(tot); }
+    else { it.uf=fmtN(tot); if(conCant&&n.length>=3&&n[n.length-3]!==1) it.n+=` (cant. ${fmtN(n[n.length-3])})`; }
+    if(R.pesos){ R.notas.push(`«${it.n}»: ${"$ "+Math.round(tot).toLocaleString("es-CL")} (en pesos en el PDF; ingrese el monto en UF).`); it.uf=""; it.hi=""; it.hp=""; it.pesos=true; }
+    filas.push(it); };
+  if(iH>=0){ for(let i=iH+1;i<L.length&&!finTabla;i++){ tomarFila(L[i],i); usadas.add(L[i]); } }
+  else { // sin encabezado: bloque de 2 o más filas seguidas que terminan en un monto con decimales
+    let ini=-1; for(let i=0;i<L.length;i++){ const f=filaNum(L[i]), ok=f.n.length&&f.d.length>=3&&/[a-záéíóú]{3}/i.test(f.d)&&/[.,]\d{1,2}(\s*UF)?$/i.test(L[i])&&!/%/.test(L[i]);
+      if(ok&&ini<0) ini=i; if(!ok&&ini>=0){ if(i-ini>=2){ for(let j=ini;j<=i&&!finTabla;j++){ tomarFila(L[j],j); usadas.add(L[j]); } break; } ini=-1; } } }
+  R.items=filas.map(({sec,ix,...it})=>sec?{n:it.n,hi:"",hp:"",uf:""}:it);
+  while(R.items.length&&esSec(R.items[R.items.length-1])) R.items.pop();
+  if(R.total==null&&base.total) R.total=numCL(base.total);
+  // los textos de condiciones no repiten lo que ya quedó en forma de pago, plazo y validez
+  const fuera=l=>[...usadas].some(u=>u.includes(l)||l.includes(u.replace(/^[•●◦▪■\-–]\s*/,"").trim()));
+  R.otras=base.otras.filter(l=>!fuera(l)&&!/^(forma|condiciones)\s+de\s+pago\b/i.test(l));
+  R.antecedentes=base.hay?base.antecedentes:[];
+  return R; }
+const H_SEC=/^(\d+(\.\d+)*[.)]?\s+)?(antecedentes|alcance|condiciones|forma de pago|plazo|vigencia|validez|resumen|exclusiones|no incluye|observaciones|notas)\b/i;
+// Aplica lo leído a la cotización abierta (S) y deja la lista de revisión
+function aplicarExterna(X,tipo,pdesde){
+  const rev=[], filas=[], marca=(id,ok)=>{ if(!ok) rev.push(id); return ok; };
+  const fila=(campo,valor,ok,nota)=>filas.push({campo,valor,ok,nota});
+  // mandante, proyecto y N° mandan desde POWER cuando la cotización está ligada a un proyecto
+  if(!S.mandante&&X.mandante) S.mandante=X.mandante;
+  if(!S.proyecto&&X.proyecto) S.proyecto=X.proyecto;
+  if(!S.contacto&&X.contacto) S.contacto=X.contacto;
+  if(X.fecha) S.fecha=X.fecha;
+  if(!S.numero&&X.numero) S.numero=X.numero;
+  if(!S.rev&&X.rev) S.rev=X.rev;
+  const origen=(v,x)=>!v?"":v===x?"PDF":"POWER"+(x?` (en el PDF: ${x})`:"");
+  fila("Mandante",S.mandante,marca("mandante",!!S.mandante),origen(S.mandante,X.mandante));
+  fila("Proyecto",S.proyecto,marca("proyecto",!!S.proyecto),origen(S.proyecto,X.proyecto));
+  fila("Contacto (REF)",S.contacto,marca("contacto",!!S.contacto),origen(S.contacto,X.contacto));
+  fila("Fecha",X.fecha?fdate(X.fecha):"",marca("fecha",!!X.fecha),X.fecha?"PDF":"queda la de hoy");
+  fila("N° de cotización",S.numero+(S.rev?" · Rev. "+S.rev:""),marca("numero",!!S.numero),X.numero&&X.numero!==S.numero?`en el PDF: ${X.numero}`:(X.numero?"PDF":"POWER"));
+  S.plazo=X.plazo||""; if(X.plazoU) S.plazoU=X.plazoU;
+  fila("Plazo de ejecución",X.plazo?`${X.plazo} ${X.plazoU}`:"",marca("plazo",!!X.plazo),X.plazo?"PDF":"");
+  S.validez=X.validez||""; if(X.validezU) S.validezU=X.validezU;
+  if(tipo!=="rapida") fila("Validez de la oferta",X.validez?`${X.validez} ${X.validezU}`:"",marca("validez",!!X.validez),X.validez?"PDF":"");
+  if(X.documento) S.documento=X.documento;
+  fila("Documento de cobro",S.documento==="B"?"Boleta de honorarios":"Factura (+ IVA)",!!X.documento||tipo==="rapida",X.documento?"PDF":"POWER");
+  if(!X.documento&&tipo!=="rapida") rev.push("documento");
+  // ítems
+  S.items=X.items.length?X.items.map(it=>({n:it.n,hi:it.hi,hp:it.hp,uf:it.uf})):[{n:"",hi:"",hp:"",uf:""}];
+  const suma=S.items.reduce((a,it)=>a+itemUF(it),0), nIt=S.items.filter(it=>!esSec(it)).length;
+  let notaIt=X.items.length?`${nIt} ítems`+(S.items.length>nIt?` y ${S.items.length-nIt} subtítulos`:""):"";
+  let okIt=nIt>0&&!X.pesos;
+  if(X.total!=null&&nIt){ if(Math.abs(suma-X.total)<=0.01) notaIt+=` · suma ${f2(suma)} UF = total del PDF`; else { okIt=false; notaIt+=` · suma ${f2(suma)} UF y el PDF dice ${f2(X.total)}: revise`; } }
+  fila("Cuadro de ítems",notaIt,marca("tItems",okIt),X.pesos?"montos en pesos":"");
+  // forma de pago y textos
+  S.pagos=X.pagos.map(p=>({pct:p.pct,h:p.h}));
+  S.antecedentes=X.antecedentes.length?X.antecedentes.join("\n"):(S.antecedentes!==TPL.antecedentes?S.antecedentes:"");   // sin antecedentes en el PDF: queda la descripción de POWER, si hay S.incluye=X.incluye.join("\n"); S.noIncluye=X.noIncluye.join("\n"); S.otras=X.otras.join("\n");
+  S.plazoTxt=""; S.ex2=[]; S.ex5=[];
+  fila("Forma de pago",X.pagos.map(p=>`${p.pct} % ${p.h}`).join(" · "),marca("tPagos",X.pagos.length>0),X.pagos.length?"PDF":"");
+  const cta=(n,a)=>a.length?`${a.length} línea${a.length>1?"s":""}`:"";
+  if(tipo==="rapida"){
+    const sec=(t,a)=>a.length?["# "+t,...a]:[];
+    S.obs=[...sec("Antecedentes",X.antecedentes),...sec("Alcance",X.incluye),...sec("No incluye",X.noIncluye),
+      ...sec("Forma de pago",X.pagos.map(p=>`${p.pct} % ${/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]/.test(p.h)?p.h.charAt(0).toLowerCase()+p.h.slice(1):p.h}`.trim())),...sec("Validez de la oferta",X.validez?[`${X.validez} ${X.validezU}`]:[]),...sec("Otras condiciones",X.otras)].join("\n");
+    fila("Observaciones (alcance, exclusiones, condiciones)",[cta(0,X.incluye)&&"alcance "+cta(0,X.incluye),cta(0,X.noIncluye)&&"no incluye "+cta(0,X.noIncluye),cta(0,X.otras)&&"otras "+cta(0,X.otras)].filter(Boolean).join(" · "),true,"");
+  } else {
+    fila("1. Antecedentes",cta(0,X.antecedentes),marca("antecedentes",X.antecedentes.length>0),"");
+    fila("2.1 Incluye",cta(0,X.incluye),marca("incluye",X.incluye.length>0),"");
+    fila("2.2 No incluye",cta(0,X.noIncluye),marca("noIncluye",X.noIncluye.length>0),"");
+    fila("5.4 Otras condiciones",cta(0,X.otras),marca("otras",X.otras.length>0),"");
+  }
+  S.revisar=rev; return {filas,notas:X.notas}; }
+// marcas de revisión en el panel: se quitan al escribir en el campo
+function marcarRevision(){ document.querySelectorAll(".ed .rev").forEach(el=>el.classList.remove("rev")); (S.revisar||[]).forEach(id=>{ const el=$(id); if(el) el.classList.add("rev"); }); }
+function quitarRevision(id){ if(!S.revisar||!S.revisar.includes(id)) return; S.revisar=S.revisar.filter(x=>x!==id); const el=$(id); if(el) el.classList.remove("rev"); }
+function verRevision(res,blob,reg){
+  $("impTit").textContent="Datos leídos de la cotización externa";
+  $("impTxt").innerHTML=`<table class="imp"><tbody>${res.filas.map(f=>`<tr class="${f.ok?"ok":"no"}"><td>${f.ok?"✓":"⚠"}</td><td><b>${esc(f.campo)}</b>${f.nota?`<br><span class="hint">${esc(f.nota)}</span>`:""}</td><td>${f.valor?esc(f.valor):"<i>No se encontró en el PDF: complételo</i>"}</td></tr>`).join("")}</tbody></table>`
+    +(res.notas.length?`<ul class="hint">${res.notas.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>`:"")
+    +`<p class="hint">Los campos con ⚠ quedan marcados en amarillo en el panel hasta que los complete. Nada se inventó: lo que no está en el PDF queda en blanco. El PDF original sigue archivado.</p>`;
+  $("impPdf").hidden=!blob;
+  if(blob) $("impPdf").onclick=async()=>{ $("impBox").hidden=true; try{ await mostrarPdf(await blob.arrayBuffer(),reg); }catch(e){} };
+  $("impBox").hidden=false; $("impOk").focus(); }
+// tipo: formato elegido al pasar al cotizador (Express por defecto, pedido del usuario 2026-12-02)
+async function abrirArchivada(id,tipoSel){
   const r=(REG||[]).find(x=>x.id===id); if(!r) return toast("Elija una cotización de la lista");
   if(conDatos()&&!S.guardado&&!confirm("La cotización abierta no está guardada en POWER (no tiene proyecto ni N°). ¿Descartarla y continuar?")) return;
   const iso=f=>{ const m=String(f||"").match(/^(\d{2})-(\d{2})-(\d{4})$/); return m?`${m[3]}-${m[2]}-${m[1]}`:(/^\d{4}-\d{2}-\d{2}/.test(f||"")?String(f).slice(0,10):""); };
   const esPdf=/\.pdf$/i.test(r.archivo||"")||!r.mime||r.mime==="application/pdf";
-  let blob=null, leido=null; if(esPdf){ toast("Leyendo el PDF…"); try{ blob=b64Blob(await PW.getPdf(r.id)); leido=leerCotizacion(await textoPdf(blob)); }catch(e){} }
-  const keep={tIng:S.tIng,tProy:S.tProy,cat:S.cat}; S=Object.assign(nueva(["rapida","formal","flexible","marco"].includes(r.tipo)?r.tipo:"flexible"),keep);
+  const tipo=["rapida","formal","flexible"].includes(tipoSel)?tipoSel:["rapida","formal","flexible"].includes(r.tipo)?r.tipo:"rapida";
+  let blob=null, pages=null; if(esPdf){ toast("Leyendo el PDF…"); try{ blob=b64Blob(await PW.getPdf(r.id)); pages=await textoPdf(blob); }catch(e){} }
+  const keep={tIng:S.tIng,tProy:S.tProy,cat:S.cat}; S=Object.assign(nueva(tipo),keep);
   const L=PW.data.proyectos||[], cod=r.numero||r.codigo||"", p=(r.proyId&&L.find(x=>x.id===r.proyId))||(cod&&L.find(x=>x.codigo===cod));
   if(p) aplicarProyecto(p);
   Object.assign(S,{arch:r.id, numero:cod||S.numero, rev:r.rev||"", estado:r.externo?"Borrador":(r.estado||S.estado), mandante:r.mandante||S.mandante, proyecto:r.proyecto||S.proyecto, fecha:iso(r.fecha)||S.fecha});
   if(r.documento==="B"||r.documento==="F") S.documento=r.documento;
-  if(leido){ if(leido.antecedentes.length) S.antecedentes=leido.antecedentes.join("\n"); if(leido.incluye.length) S.incluye=leido.incluye.join("\n");
-    if(leido.noIncluye.length) S.noIncluye=leido.noIncluye.join("\n"); if(leido.otras.length) S.otras=leido.otras.join("\n"); }
+  const conTexto=pages&&pages.some(P=>P.length); let res=null;
+  if(conTexto) res=aplicarExterna(extraerExterna(pages,{tIng:S.tIng,tProy:S.tProy}),tipo,!!p);
   all(); LS.set(KEY,S); ir("editor");
   const ok=await guardarAuto(true);
-  const n=leido?["antecedentes","incluye","noIncluye","otras"].filter(k=>leido[k].length).length:0;
-  toast((ok?"Ingresada al Cotizador. ":"Abierta; se guardará en POWER al elegir el proyecto. ")+(n?`Texto leído del PDF en ${n} secciones: revíselo.`:"No se pudo leer texto del PDF.")+(leido&&leido.total?` Total en el original: ${leido.total} UF.`:"")+" Los ítems se ingresan a mano.");
-  if(blob){ try{ await mostrarPdf(await blob.arrayBuffer(),{blob,nombre:regNombre(r),titulo:archLabel(r)}); }catch(e){} }
+  const reg={blob,nombre:regNombre(r),titulo:archLabel(r)};
+  if(res){ verRevision(res,blob,reg); toast(ok?`Ingresada como ${TIPO_N[tipo]} y guardada en POWER. Revise los campos marcados.`:"Abierta; se guardará en POWER al elegir el proyecto."); }
+  else { S.revisar=["tItems","plazo","contacto"]; marcarRevision(); LS.set(KEY,S);
+    toast((ok?"Ingresada al Cotizador. ":"Abierta; se guardará en POWER al elegir el proyecto. ")+"El PDF no tiene texto legible (probablemente es una imagen escaneada): los datos se ingresan a mano.");
+    if(blob){ try{ await mostrarPdf(await blob.arrayBuffer(),reg); }catch(e){} } }
 }
 function renderGuardadas(){ const v=document.body.dataset.view; if(v==="inicio") renderInicio(); else if(v==="clientes") renderClientes(); }
 /* ---------------- Guardado automático en POWER (pedido del usuario 2026-11-11) ----------------
@@ -1154,8 +1334,9 @@ function renderFicha(e){
    <dt>Estado</dt><dd>${e.k==="c"?`<select id="fEstado" aria-label="Estado">${sel}</select>`:"Solo PDF (Archivo ING)"}</dd>
    <dt>Fecha</dt><dd>${esc(fechaTxt(e.fecha))||"—"}</dd>${e.neto!=null&&e.neto!==""?`<dt>Neto</dt><dd>${f2(num(e.neto))} UF</dd>`:""}
    ${e.guardado?`<dt>Guardada</dt><dd>${esc(new Date(e.guardado).toLocaleString("es-CL",{dateStyle:"short",timeStyle:"short"}))}</dd>`:""}</dl>
-   <div class="acc"><button type="button" class="btn" data-fa="ver"${P.length?"":" disabled title=\"Aún no se emite un PDF. Use Modificar y luego Ver PDF\""}>Ver PDF</button><button type="button" class="btn pri" data-fa="mod">${e.k==="a"?"Pasar al cotizador":"Modificar"}</button>${e.k==="c"?'<button type="button" class="btn" data-fa="base">Usar como base</button>':""}</div>
-   ${e.k==="a"?'<span class="hint">Solo existe el PDF. «Pasar al cotizador» crea una cotización Flexible ligada al proyecto con el texto que se pueda leer del PDF (antecedentes, alcances, exclusiones y condiciones). Revísela; el cuadro de ítems y los montos se ingresan a mano. El PDF original queda archivado.</span>':""}
+   <div class="acc"><button type="button" class="btn" data-fa="ver"${P.length?"":" disabled title=\"Aún no se emite un PDF. Use Modificar y luego Ver PDF\""}>Ver PDF</button>${e.k==="a"?"":'<button type="button" class="btn pri" data-fa="mod">Modificar</button>'}${e.k==="c"?'<button type="button" class="btn" data-fa="base">Usar como base</button>':""}</div>
+   ${e.k==="a"?'<div class="acc" style="align-items:center"><b style="margin-right:4px">Pasar al cotizador como:</b><button type="button" class="btn pri" data-fa="ext-rapida">Express</button><button type="button" class="btn" data-fa="ext-formal">Formal</button><button type="button" class="btn" data-fa="ext-flexible">Flexible</button></div>':""}
+   ${e.k==="a"?'<span class="hint">Solo existe el PDF. «Pasar al cotizador» crea la cotización ligada al proyecto con todo lo que se lee del PDF: contacto, fecha, plazo, validez, ítems con HH o montos, total, forma de pago, alcances, exclusiones y condiciones. Lo que no se encuentre queda en blanco y marcado para revisar. Express es la recomendada: el alcance y las condiciones quedan en «C. Observaciones». El PDF original queda archivado.</span>':""}
    ${revPend===e.id?`<div class="revq"><b>Esta cotización ya fue emitida.</b><span>El PDF emitido queda archivado en ambos casos.</span><div class="acc"><button type="button" class="btn" data-fa="corr">Corregir ${e.rev?"Rev. "+esc(e.rev):"esta versión"}</button>${sigRev(e.rev)?`<button type="button" class="btn pri" data-fa="nrev">Crear Rev. ${sigRev(e.rev)}</button>`:""}</div></div>`:""}
    <div class="pdfs"><b>PDF emitido${REG?"":" (cargando…)"}</b>${P.length?pdfFila(P[0],true)+(P.length>1?`<details><summary>Versiones anteriores (${P.length-1})</summary>${P.slice(1).map(r=>pdfFila(r,false)).join("")}</details>`:""):'<div><span class="hint">Ninguno todavía. Se archiva uno cada vez que usa Guardar PDF.</span></div>'}</div>
    ${e.k==="c"?`<details><summary>Más opciones</summary><div class="row" style="margin-top:8px"><button type="button" class="btn x" data-fa="del" style="color:var(--warn)">${borrarPend===e.id?"Clic otra vez para eliminar":"Eliminar cotización"}</button></div></details>`:""}</div>`;
@@ -1183,7 +1364,7 @@ function accionFicha(a){
   if(a==="ver"){ const r=pdfsDe(e)[0]; if(r) pdfRegistro(r.id,"ver"); return; }
   if(a==="ext"){ $("fExt").click(); return; }
   if(e.k==="p"){ if(a==="mod") verFicha(".acc"); return; }   // proyecto sin cotización: no hay nada que abrir, se elige el formato con los botones Cotizar
-  if(e.k==="a"&&a==="mod"){ abrirArchivada(e.r.id); return; }
+  if(e.k==="a"&&(a==="mod"||a.startsWith("ext-"))){ abrirArchivada(e.r.id,a.startsWith("ext-")?a.slice(4):""); return; }
   const c=e.c;
   if(a==="mod"){ if(emitidaYa(e)){ revPend=e.id; renderFicha(e); verFicha(".revq"); return; } a="corr"; }
   if(a==="corr"||a==="nrev"){ revPend=null; cargarCot(c);
@@ -1206,7 +1387,7 @@ function abrirDesdeEnlace(){
   if(!c) return toast("No se encontró esa cotización en POWER");
   cargarCot(c); all(); save(); ir("editor"); toast("Cotización abierta desde POWER");
 }
-function all(){renderGuardadas();fillFields();renderTipo();renderItems();renderCat();renderPagos();renderExtras();updTotals();renderIngreso();renderPwState();renderFirma();renderDoc();}
+function all(){renderGuardadas();fillFields();renderTipo();renderItems();renderCat();renderPagos();renderExtras();updTotals();renderIngreso();renderPwState();renderFirma();renderDoc();marcarRevision();}
 
 /* ---------------- carga de librerías (PDF) ---------------- */
 // si la descarga falla, reintenta 2 veces (corte momentáneo de red; pedido 2026-11-30)
@@ -1303,11 +1484,11 @@ $("ed").addEventListener("input",e=>{
     if(d.cm==="cond"){ S.cm.cond=+v; renderMarco(); } else if(d.cm==="planta"){ S.cm.planta=v; renderMarco(); }
     else S.cm[d.cm]=v; updTotals(); renderDoc(); save(); return; }
   if(d.ml!==undefined){ const ln=S.cm.L[d.ml][+d.j]; ln[d.k]=el.value; if(d.k==="n"){ renderMarco(); $(`cm-${d.ml}-c-${d.j}`)?.focus(); } else cmTotales(); updTotals(); renderDoc(); save(); return; }
-  if(d.i!==undefined){S.items[+d.i][d.k]=el.value;updTotals();}
+  if(d.i!==undefined){const it=S.items[+d.i]; it[d.k]=el.value; if((d.k==="hi"||d.k==="hp")&&ufFijo(it)) it.uf=""; quitarRevision("tItems"); updTotals();}
   else if(d.c!==undefined){S.cat[+d.c][d.k]=el.value; if(d.k==="n") $("dlCat").innerHTML=S.cat.map(c=>`<option value="${esc(c.n)}">`).join(""); updTotals(); guardarCatalogo();}
-  else if(d.p!==undefined){S.pagos[+d.p][d.k]=el.value;updTotals();updPagoSum();}
+  else if(d.p!==undefined){S.pagos[+d.p][d.k]=el.value;quitarRevision("tPagos");updTotals();updPagoSum();}
   else if(d.x!==undefined){S["ex"+d.x][+d.j][d.k]=el.value;}
-  else if(FIELDS.includes(el.id)){S[el.id]=el.value; if(el.id==="documento"&&S.tipo==="marco") renderMarco(); if(["tIng","tProy"].includes(el.id)){updTotals();guardarCatalogo();} if(el.id==="fecha")renderIngreso();}
+  else if(FIELDS.includes(el.id)){S[el.id]=el.value; quitarRevision(el.id); if(el.id==="documento"&&S.tipo==="marco") renderMarco(); if(["tIng","tProy"].includes(el.id)){updTotals();guardarCatalogo();} if(el.id==="fecha")renderIngreso();}
   renderDoc();save();
 });
 $("ed").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
@@ -1383,7 +1564,7 @@ $("tItems").addEventListener("keydown",e=>{ if(!CP.el||$("catPop").hidden||e.tar
 $("tItems").addEventListener("keydown",e=>{
   const el=e.target, d=el.dataset; if(e.key!=="Enter"||d.i===undefined) return;
   e.preventDefault(); const i=+d.i, orden=["n","hi","hp"], k=orden.indexOf(d.k);
-  if(k<2){ const nx=$(`it-${orden[k+1]}-${i}`); nx.focus(); nx.select(); return; }
+  if(k>=0&&k<2){ const nx=$(`it-${orden[k+1]}-${i}`); nx.focus(); nx.select(); return; }
   if(i===S.items.length-1){ S.items.push({n:"",hi:"",hp:""}); renderItems(); save(); }
   $(`it-n-${i+1}`).focus();
 });
@@ -1414,6 +1595,7 @@ $("expPdf").addEventListener("click",guardarPdfClick);
 $("revMisma").addEventListener("click",()=>{ $("revBox").hidden=true; REEMPLAZA=true; exportarPdf(); });
 $("revNueva").addEventListener("click",()=>{ $("revBox").hidden=true; REEMPLAZA=false; S.rev=sigRev(S.rev); if(S.estado!=="Borrador") S.estado="Borrador"; fillFields(); renderDoc(); save(); toast("Rev. "+S.rev); exportarPdf(); });
 $("revX").addEventListener("click",()=>{ $("revBox").hidden=true; });
+$("impOk").addEventListener("click",()=>{ $("impBox").hidden=true; const id=(S.revisar||[])[0]; if(id&&$(id)) $(id).scrollIntoView({block:"center",behavior:"smooth"}); });
 $("saveFailDl").addEventListener("click",saveFailDescargar);
 $("saveFailX").addEventListener("click",()=>{ $("saveFail").hidden=true; SAVEFAIL=null; });
 $("saveFailReint").addEventListener("click",()=>{ const o=SAVEFAIL; $("saveFail").hidden=true; if(o&&o.reintentar) o.reintentar(); });
