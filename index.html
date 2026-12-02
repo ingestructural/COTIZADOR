@@ -1287,7 +1287,10 @@ async function archivarPdf(ts,blob0){
     const meta={cot:S.id,numero:S.numero,rev:S.rev,estado:S.estado,tipo:S.tipo,mandante:S.mandante,proyecto:S.proyecto,fecha:S.fecha,guardado:ts,neto:M.t.neto,documento:S.documento,archivo:nombreArchivo("pdf"),kb:Math.round(blob.size/1024)};
     await PW.putPdf(ts.replace(/[^0-9]/g,"").slice(0,17)+"_"+S.id,{meta,b64:await blobB64(blob)});
     const nid=ts.replace(/[^0-9]/g,"").slice(0,17)+"_"+S.id;
-    if(REEMPLAZA&&REG){ const viejos=REG.filter(r=>r.cot===S.id&&(r.rev||"")===(S.rev||"")&&r.id!==nid); for(const r of viejos){ try{ await PW.del("cotizaciones_pdf",r.id); REG=REG.filter(x=>x.id!==r.id); }catch(e){} } }
+    /* Un solo PDF por cotización y revisión (pedido del usuario 2026-12-02): al guardar de nuevo la misma revisión se reemplaza el
+       archivado; solo «Nueva revisión» deja otro. Antes dependía de elegir «Mismo nombre» y el Guardar PDF del visor duplicaba. */
+    if(!REG){ try{ REG=await PW.listPdf(); }catch(e){} }
+    if(REG){ const viejos=REG.filter(r=>r.cot===S.id&&!r.externo&&(r.rev||"")===(S.rev||"")&&r.id!==nid); for(const r of viejos){ try{ await PW.del("cotizaciones_pdf",r.id); REG=REG.filter(x=>x.id!==r.id); }catch(e){} } }
     REEMPLAZA=false;
     if(REG) REG.unshift({id:nid,...meta}); toast("Cotización guardada y PDF archivado en el registro"); }
   catch(e){ toast("Guardada, pero no se pudo archivar el PDF: "+e.message); }
@@ -1361,6 +1364,9 @@ function renderClientes(){
   renderFicha(L.find(e=>e.id===SELCOT));
 }
 const sigRev=r=>{ const A="ABCDEFGH", i=A.indexOf(r||""); return !r?"A":(i>=0&&i<A.length-1?A[i+1]:""); };
+// PDF repetidos de una misma revisión (de antes de 2026-12-02): se conserva el más reciente de cada revisión
+const pdfRepetidos=e=>{ const vistos=new Set(); return pdfsDe(e).filter(r=>!r.externo).sort((a,b)=>String(b.guardado||"").localeCompare(String(a.guardado||""))).filter(r=>{ const k=r.rev||""; if(vistos.has(k)) return true; vistos.add(k); return false; }); };
+let repPend=null;
 const pdfsDe=e=>e.k==="a"?[e.r]:(REG||[]).filter(r=>r.cot===e.id||(e.c&&e.c.arch&&r.id===e.c.arch));
 const emitidaYa=e=>pdfsDe(e).some(r=>!r.externo)||["Emitida","Aceptada","Rechazada"].includes(e.estado);
 const pdfFila=(r,ult)=>`<div><span>${ult?"<b>":""}${r.externo?"Original externo ("+esc(r.archivo||"PDF")+")":r.rev?"Rev. "+esc(r.rev):"Sin revisión"}${ult?"</b>":""} · emitido ${esc(r.guardado?new Date(r.guardado).toLocaleString("es-CL",{dateStyle:"short",timeStyle:"short"}):fechaTxt(r.fecha))}${r.neto!=null?" · "+f2(num(r.neto))+" UF":""}</span><span class="row"><button type="button" class="btn x" data-pv="${esc(r.id)}" style="color:var(--accent)">Ver</button><button type="button" class="btn x" data-pg="${esc(r.id)}" style="color:var(--accent)">Guardar…</button></span></div>`;
@@ -1387,6 +1393,7 @@ function renderFicha(e){
    ${e.k==="a"?'<span class="hint">Solo existe el PDF. «Pasar al cotizador» crea la cotización ligada al proyecto con todo lo que se lee del PDF: contacto, fecha, plazo, validez, ítems con HH o montos, total, forma de pago, alcances, exclusiones y condiciones. Lo que no se encuentre queda en blanco y marcado para revisar. Express es la recomendada: el alcance y las condiciones quedan en «C. Observaciones». El PDF original queda archivado.</span>':""}
    ${revPend===e.id?`<div class="revq"><b>Esta cotización ya fue emitida.</b><span>El PDF emitido queda archivado en ambos casos.</span><div class="acc"><button type="button" class="btn" data-fa="corr">Corregir ${e.rev?"Rev. "+esc(e.rev):"esta versión"}</button>${sigRev(e.rev)?`<button type="button" class="btn pri" data-fa="nrev">Crear Rev. ${sigRev(e.rev)}</button>`:""}</div></div>`:""}
    <div class="pdfs"><b>PDF emitido${REG?"":" (cargando…)"}</b>${P.length?pdfFila(P[0],true)+(P.length>1?`<details><summary>Versiones anteriores (${P.length-1})</summary>${P.slice(1).map(r=>pdfFila(r,false)).join("")}</details>`:""):'<div><span class="hint">Ninguno todavía. Se archiva uno cada vez que usa Guardar PDF.</span></div>'}</div>
+   ${e.k==="c"&&pdfRepetidos(e).length?`<div class="revq"><b>Hay ${pdfRepetidos(e).length} PDF repetido${pdfRepetidos(e).length>1?"s":""} de la misma revisión.</b><span>Se conserva el más reciente de cada revisión; los demás se eliminan del registro de PDF.</span><div class="acc"><button type="button" class="btn" data-fa="rep" style="color:var(--warn)">${repPend===e.id?"Clic otra vez para eliminar los repetidos":"Eliminar repetidos"}</button></div></div>`:""}
    ${e.k==="c"||(e.k==="a"&&e.r.externo)?`<details${borrarPend===e.id?" open":""}><summary>Más opciones</summary><div class="row" style="margin-top:8px"><button type="button" class="btn x" data-fa="del" style="color:var(--warn)">${borrarPend===e.id?"Clic otra vez para eliminar":e.k==="a"?"Eliminar PDF externo":"Eliminar cotización"}</button></div>${e.k==="c"&&extDe(e.c)?'<span class="hint">También se elimina el PDF externo con que se creó.</span>':""}</details>`:""}</div>`;
 }
 // PDF externo con que se creó una cotización (meta.externo); al borrar la cotización se borra también (2026-12-02: si no, volvía a aparecer en la lista)
@@ -1411,6 +1418,8 @@ async function importarCot(file){
   const {id,guardado,proyId,cat:_c,lay,cm,netoUF,...datos}=JSON.parse(JSON.stringify(c));
   if(p){ aplicarProyecto(p); ["numero","mandante","proyecto"].forEach(k=>delete datos[k]); if(String(p.contacto||"").trim()) delete datos.contacto; }
   Object.assign(S,datos,{tipo});
+  const otra=p&&(PW.data.cotizaciones||[]).find(c=>c.proyId===p.id||(p.codigo&&c.numero===p.codigo));
+  if(otra&&confirm(`El proyecto ${p.codigo||p.proyecto} ya tiene una cotización guardada.\n\nAceptar: reemplazarla con la importada (queda una sola).\nCancelar: guardarla como otra cotización.`)){ S.id=otra.id; S.rev=S.rev||otra.rev||""; }
   all(); LS.set(KEY,S); ir("editor");
   const ok=PW.logged&&!DEMO&&(S.proyId||String(S.numero||"").trim())?await guardarAuto(true):false;
   toast((p?"Importada y ligada a "+(p.codigo||p.proyecto):"Importada; elija el proyecto en POWER si quiere ligarla")+(ok?" · guardada en POWER":""));
@@ -1428,6 +1437,8 @@ function accionFicha(a){
     all(); if(a==="nrev") save(); else LS.set(KEY,S); ir("editor"); toast(a==="nrev"?`Rev. ${S.rev} creada; se guarda sola en POWER`:"Cotización abierta"); return; }
   if(a==="base"){ cargarCot(c); Object.assign(S,{id:uid(),estado:"Borrador",rev:"",guardado:"",proyId:"",numero:"",mandante:"",proyecto:"",contacto:"",fecha:today(),fechaIngreso:""}); delete S.arch;
     all(); LS.set(KEY,S); ir("editor"); $("buscaProy").focus(); toast("Copia lista con los mismos ítems y textos: elija el proyecto en POWER"); return; }
+  if(a==="rep"){ if(repPend!==e.id){ repPend=e.id; renderFicha(e); setTimeout(()=>{ if(repPend===e.id){ repPend=null; if(SELCOT===e.id) renderFicha(e); } },6000); return; }
+    repPend=null; (async()=>{ let n=0; for(const r of pdfRepetidos(e)){ try{ await PW.del("cotizaciones_pdf",r.id); REG=REG.filter(x=>x.id!==r.id); n++; }catch(x){ toast("No se pudo eliminar un PDF: "+x.message); } } renderClientes(); toast(`${n} PDF repetido${n===1?"":"s"} eliminado${n===1?"":"s"}`); })(); return; }
   if(a==="del"){ if(borrarPend!==e.id){ borrarPend=e.id; renderFicha(e); setTimeout(()=>{ if(borrarPend===e.id){ borrarPend=null; if(SELCOT===e.id) renderFicha(e); } },6000); return; }
     borrarPend=null; eliminarEntrada(e); }
 }
@@ -1527,7 +1538,7 @@ function guardarPdfClick(){ if(DEMO) return toast("Descarga disponible en el sit
   if(!S.rev){ S.rev="A"; $("rev").value="A"; renderDoc(); save(); }
   if(!yaEmitida()){ REEMPLAZA=false; return exportarPdf(); }
   const sig=sigRev(S.rev); $("revMisma").textContent=`Mismo nombre: Rev. ${S.rev}`; $("revNueva").textContent=sig?`Nueva revisión: Rev. ${sig}`:"Sin más revisiones disponibles"; $("revNueva").disabled=!sig;
-  $("revTxt").textContent=`Esta cotización ya tiene un PDF emitido. «Mismo nombre» reemplaza el PDF archivado de la Rev. ${S.rev}; «Nueva revisión» lo guarda aparte y conserva la anterior.`;
+  $("revTxt").textContent=`Esta cotización ya tiene un PDF emitido. «Mismo nombre» reemplaza el PDF archivado de la Rev. ${S.rev} (queda uno solo); «Nueva revisión» lo guarda aparte y conserva la anterior.`;
   $("revBox").hidden=false; $("revNueva").focus(); }
 async function exportarPdf(){ if(DEMO) return toast("Descarga disponible en el sitio instalado");
   const fh=await pedirArchivo("pdf","Documento PDF","application/pdf");
@@ -1648,7 +1659,12 @@ $("tItems").addEventListener("keydown",e=>{
   $(`it-n-${i+1}`).focus();
 });
 $("filCli").addEventListener("change",e=>{ LS.set("cot_filcli",e.target.value); renderListaProy(); });
-$("selProy").addEventListener("change",e=>{ const p=proyectosLista().find(p=>p.id===e.target.value); if(p) aplicarProyecto(p); });
+$("selProy").addEventListener("change",e=>{ const p=proyectosLista().find(p=>p.id===e.target.value); if(!p) return;
+  // una sola cotización por proyecto (pedido 2026-12-02): si ya existe otra, se ofrece abrirla en vez de guardar un duplicado
+  const otra=(PW.data.cotizaciones||[]).find(c=>c.id!==S.id&&(c.proyId===p.id||(p.codigo&&c.numero===p.codigo)));
+  if(otra&&S.tipo!=="marco"&&confirm(`El proyecto ${p.codigo||p.proyecto} ya tiene una cotización guardada${otra.rev?" (Rev. "+otra.rev+")":""}.\n\nAceptar: abrir esa cotización (no se crea otra).\nCancelar: seguir con esta como cotización aparte.`)){
+    cargarCot(otra); all(); LS.set(KEY,S); toast("Abierta la cotización existente del proyecto"); return; }
+  aplicarProyecto(p); });
 $("lgPass").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();login();}});
 async function login(){ $("lgMsg").textContent="Entrando…";
   try{ await PW.login($("lgMail").value.trim(),$("lgPass").value); $("lgPass").value=""; $("loginBox").hidden=true; $("lgMsg").textContent=""; await cargarPower(); }
