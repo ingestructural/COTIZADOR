@@ -369,7 +369,7 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
 
   <fieldset data-only="rapida">
     <legend>Observaciones y condiciones (opcional)</legend>
-    <label for="obs">Se imprimen bajo el cuadro como «C. Observaciones». Una línea por punto; una línea con «#» al inicio es un subtítulo.<textarea id="obs" placeholder="# Forma de pago&#10;50 % al inicio, contra orden de compra"></textarea></label>
+    <label for="obs">Se imprimen bajo el cuadro como «C. Observaciones». Una línea por punto; una línea con «#» al inicio o entre ** es un subtítulo. Se puede pegar texto con formato (** negrita, viñetas «-» o «•»): queda limpio en la cotización.<textarea id="obs" placeholder="# Forma de pago&#10;50 % al inicio, contra orden de compra"></textarea></label>
   </fieldset>
 
   <fieldset data-only="marco">
@@ -893,7 +893,8 @@ function obsBloques(){ const L=lines(S.obs); if(!L.length) return [];
   const B=[]; let pend=`<div class="band">C. OBSERVACIONES</div>`;
   // texto pegado desde otra fuente con formato Markdown: «**Título**» en una línea completa = subtítulo; «**texto**» dentro de la línea = negrita
   const md=t=>esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\*\*/g,"");
-  L.forEach(l=>{ const sub=/^#/.test(l)?l.replace(/^#+\s*/,""):(/^\*\*[^*].*\*\*$/.test(l)&&!l.slice(2,-2).includes("**")?l.slice(2,-2).trim():null);
+  L.forEach(l0=>{ const l=l0.replace(/^(?:[-–•●◦▪]|\*(?!\*))\s+/,"");   // viñeta escrita a mano («- », «• », «* »): la lista ya pone la suya
+    const sub=/^#/.test(l)?l.replace(/^#+\s*/,""):(/^\*\*[^*].*\*\*$/.test(l)&&!l.slice(2,-2).includes("**")?l.slice(2,-2).trim():null);
     if(sub!=null){ pend+=`<h3>${esc(sub)}</h3>`; return; }
     B.push({html:pend+`<ul style="margin-top:${pend?"4pt":"0"};margin-bottom:0"><li>${md(l)}</li></ul>`}); pend=""; });
   if(pend) B.push({html:pend}); return B; }
