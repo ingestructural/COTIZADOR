@@ -369,7 +369,7 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
 
   <fieldset data-only="rapida">
     <legend>Observaciones y condiciones (opcional)</legend>
-    <label for="obs">Se imprimen bajo el cuadro como «C. Observaciones». Una línea por punto; una línea con «#» al inicio es un subtítulo.<textarea id="obs" placeholder="# Forma de pago&#10;50 % al inicio, contra orden de compra"></textarea></label>
+    <label for="obs">Se imprimen bajo el cuadro como «C. Observaciones». Una línea por punto; una línea con «#» al inicio o entre ** es un subtítulo. Se puede pegar texto con formato (** negrita, viñetas «-» o «•»): queda limpio en la cotización.<textarea id="obs" placeholder="# Forma de pago&#10;50 % al inicio, contra orden de compra"></textarea></label>
   </fieldset>
 
   <fieldset data-only="marco">
@@ -891,8 +891,12 @@ function bloquesRapida(M){ return [{html:`<div style="text-align:center;font-wei
 // C. Observaciones de la Express (2026-12-02): solo si hay texto; «#» = subtítulo. Cada subtítulo va junto a su primera línea.
 function obsBloques(){ const L=lines(S.obs); if(!L.length) return [];
   const B=[]; let pend=`<div class="band">C. OBSERVACIONES</div>`;
-  L.forEach(l=>{ if(/^#/.test(l)){ pend+=`<h3>${esc(l.replace(/^#+\s*/,""))}</h3>`; return; }
-    B.push({html:pend+`<ul style="margin-top:${pend?"4pt":"0"};margin-bottom:0"><li>${esc(l)}</li></ul>`}); pend=""; });
+  // texto pegado desde otra fuente con formato Markdown: «**Título**» en una línea completa = subtítulo; «**texto**» dentro de la línea = negrita
+  const md=t=>esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\*\*/g,"");
+  L.forEach(l0=>{ const l=l0.replace(/^(?:[-–•●◦▪]|\*(?!\*))\s+/,"");   // viñeta escrita a mano («- », «• », «* »): la lista ya pone la suya
+    const sub=/^#/.test(l)?l.replace(/^#+\s*/,""):(/^\*\*[^*].*\*\*$/.test(l)&&!l.slice(2,-2).includes("**")?l.slice(2,-2).trim():null);
+    if(sub!=null){ pend+=`<h3>${esc(sub)}</h3>`; return; }
+    B.push({html:pend+`<ul style="margin-top:${pend?"4pt":"0"};margin-bottom:0"><li>${md(l)}</li></ul>`}); pend=""; });
   if(pend) B.push({html:pend}); return B; }
 // valor y plazo de la portada: salen del panel (cuadro de ítems y plazo de ejecución)
 function valorTxt(M){ return M.t.neto?`${f2(M.t.neto)} UF ${M.bol?"(bruto, boleta de honorarios)":"neto"}`:""; }
@@ -954,10 +958,14 @@ function paginar(H,bloques){
     // clave estable del bloque (su texto inicial): con ella se guardan los saltos y espacios que fija el usuario
     const h0=b.html!=null?b.html:tabla(b.tabla,b.tabla.rows,true), sig=blkSig(h0); vistos[sig]=(vistos[sig]||0)+1;
     const key=sig+"#"+vistos[sig], L=LAY[key]||{};
-    const h=`<div data-k="${esc(key)}"${L.brk?' class="brk"':''}>${L.esp?`<div class="esp" style="height:${L.esp*12}px"></div>`:""}${h0}</div>`, a=alto(h);
-    if(L.brk&&cur.length){ nueva(); }
+    const hSin=`<div data-k="${esc(key)}"${L.brk?' class="brk"':''}>${h0}</div>`;
+    let h=L.esp?`<div data-k="${esc(key)}"${L.brk?' class="brk"':''}><div class="esp" style="height:${L.esp*12}px"></div>${h0}</div>`:hSin, a=alto(h), salto=false;
+    if(L.brk&&cur.length){ nueva(); salto=true; }
     // toda tabla va completa en una hoja: si no cabe en lo que queda, pasa entera a la hoja siguiente
-    if(usado+a>disp&&cur.length) saltar();
+    if(usado+a>disp&&cur.length){ saltar(); salto=true; }
+    // el espacio agregado con «＋ espacio» solo sirve para empujar el bloque: si el bloque queda arriba de una hoja nueva,
+    // el espacio no se dibuja (antes dejaba un hueco grande entre el encabezado y el título; reclamo del usuario 2026-12-09)
+    if(L.esp&&(salto||(!cur.length&&hojas.length))){ h=hSin; a=alto(h); }
     if(b.html!=null||usado+a<=disp){ poner(h,a,b.keep); continue; }
     // solo una tabla más alta que una hoja completa se reparte por filas (sin cortar filas y con el total junto a la última)
     const t=b.tabla, n=t.rows.length, k=Math.min(t.keepLast||1,n);
