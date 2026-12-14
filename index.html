@@ -341,6 +341,25 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
   </fieldset>
 
   <fieldset data-only="rapida formal flexible">
+    <legend>Datos de facturación y transferencia</legend>
+    <label class="chk"><input type="checkbox" id="factChk"> Incluir en la cotización</label>
+    <div class="hint" id="factHint">Se imprimen como un cuadro al final (Express: antes de la firma; Formal y Flexible: último punto de las condiciones). No se usan en Contrato marco.</div>
+    <details>
+      <summary>Datos de ING Estructural SpA</summary>
+      <p class="hint">Valen para todas las cotizaciones y se guardan en POWER. Un dato en blanco aparece marcado en naranja en la cotización.</p>
+      <label for="fa_razon">Razón social<input id="fa_razon" data-fact="razon"></label>
+      <div class="grid2">
+        <label for="fa_rut">RUT<input id="fa_rut" data-fact="rut"></label>
+        <label for="fa_dir">Dirección<input id="fa_dir" data-fact="dir"></label>
+        <label for="fa_banco">Banco<input id="fa_banco" data-fact="banco"></label>
+        <label for="fa_tipo">Tipo de cuenta<input id="fa_tipo" data-fact="tipo" placeholder="Cuenta corriente"></label>
+        <label for="fa_cta">N° de cuenta<input id="fa_cta" data-fact="cta"></label>
+        <label for="fa_mail">Correo para aviso de pago<input id="fa_mail" data-fact="mail" type="email"></label>
+      </div>
+    </details>
+  </fieldset>
+
+  <fieldset data-only="rapida formal flexible">
     <legend>Cuadro de ítems (HH)</legend>
     <table class="it" id="tItems">
       <thead><tr><th>Ítem</th><th>hh/ing.</th><th>hh/proy.</th><th style="text-align:right">UF</th><th></th></tr></thead>
@@ -411,25 +430,6 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
     <div id="ex5"></div>
     <button type="button" class="btn" data-addx="5" id="addX5">Agregar punto al 5</button>
     <button type="button" class="btn" id="usarPlantilla" data-only="flexible">Rellenar con textos de plantilla</button>
-  </fieldset>
-
-  <fieldset data-only="rapida formal flexible">
-    <legend>Datos de facturación y transferencia</legend>
-    <label class="chk"><input type="checkbox" id="factChk"> Incluir en la cotización</label>
-    <div class="hint" id="factHint">Se imprimen como un cuadro al final (Express: antes de la firma; Formal y Flexible: último punto de las condiciones). No se usan en Contrato marco.</div>
-    <details>
-      <summary>Datos de ING Estructural SpA</summary>
-      <p class="hint">Valen para todas las cotizaciones y se guardan en POWER. Un dato en blanco aparece marcado en naranja en la cotización.</p>
-      <label for="fa_razon">Razón social<input id="fa_razon" data-fact="razon"></label>
-      <div class="grid2">
-        <label for="fa_rut">RUT<input id="fa_rut" data-fact="rut"></label>
-        <label for="fa_dir">Dirección<input id="fa_dir" data-fact="dir"></label>
-        <label for="fa_banco">Banco<input id="fa_banco" data-fact="banco"></label>
-        <label for="fa_tipo">Tipo de cuenta<input id="fa_tipo" data-fact="tipo" placeholder="Cuenta corriente"></label>
-        <label for="fa_cta">N° de cuenta<input id="fa_cta" data-fact="cta"></label>
-        <label for="fa_mail">Correo para aviso de pago<input id="fa_mail" data-fact="mail" type="email"></label>
-      </div>
-    </details>
   </fieldset>
 
   <fieldset hidden>  <!-- sección oculta a pedido del usuario: la firma se maneja con el botón «Firmar» de la barra (Alt+clic para cambiarla) -->
@@ -872,14 +872,14 @@ const firmaImgHtml=(top,left)=>{ if(!firmaOn()) return ""; const q=firmaPos(), z
   return `<img class="fimg" src="${FIRMA_IMG.png}" alt="" data-t="${top}" data-l="${left}" title="Arrastre para mover · esquina azul para cambiar el tamaño · doble clic para volver a la posición inicial" style="position:absolute;top:${T}cm;left:${Lf}cm;width:${z.w}cm;height:${z.h}cm;cursor:move;z-index:3">`+
     `<span class="fhandle" title="Arrastre para cambiar el tamaño" style="left:${Lf+z.w}cm;top:${T+z.h}cm"></span>`; };
 const firma=()=>`<div class="firma"><div class="fb">${firmaImgHtml(firmaGeo().top,firmaGeo().left)}${FIRMA[0]}<br><span>${FIRMA[1]}<br>${ISO_HTML}${FIRMA[2]}</span></div></div>`;
-// Datos de facturación y transferencia (2026-12-14): opción por cotización (S.factOn) en Express, Formal y Flexible; nunca en Contrato marco.
+// Datos de facturación y transferencia (2026-12-14): opción por cotización (S.factOn; activada salvo false, pedido del usuario: «que yo lo pueda apagar») en Express, Formal y Flexible; nunca en Contrato marco.
 // Los datos son de la empresa y valen para todas: navegador (cot_fact) + POWER (cotizador_config/facturacion).
 // Datos bancarios: planilla del usuario (2026-12-14). Razón social y RUT: certificado SII del usuario (76.987.907-2, DV verificado con módulo 11); dirección dictada por el usuario.
 const FACT_DEF={razon:"ING Estructural SpA", rut:"76.987.907-2", dir:"Angol 47, oficina 404, Concepción", banco:"Banco de Chile", tipo:"Cuenta corriente", cta:"00-225-75788-05", mail:"jgaguilera@ingestructural.cl"};
 // un dato en blanco guardado vuelve al valor de FACT_DEF
 const factMerge=o=>{ const F={...FACT_DEF}; Object.entries(o||{}).forEach(([k,v])=>{ if(String(v??"").trim()) F[k]=v; }); return F; };
 let FACT=factMerge(LS.get("cot_fact"));
-const factVisible=()=>S.tipo!=="marco"&&S.factOn===true&&S.documento!=="B";   // con boleta de honorarios no corresponden (los datos son de la SpA)
+const factVisible=()=>S.tipo!=="marco"&&S.factOn!==false&&S.documento!=="B";   // con boleta de honorarios no corresponden (los datos son de la SpA)
 function factTabla(){ const r=(k,v,t)=>`<tr><td class="k">${k}</td><td class="v">${val(v,t)}</td></tr>`;
   return `<table class="fact"><colgroup><col style="width:34%"><col></colgroup><tbody>
   <tr class="sec"><td colspan="2"><b>FACTURACIÓN</b></td></tr>
@@ -893,7 +893,7 @@ function factGuardar(){ LS.set("cot_fact",FACT); clearTimeout(factTimer);
   if(PW.logged&&!DEMO) factTimer=setTimeout(()=>PW.put("cotizador_config","facturacion",FACT).then(()=>{ if(PW.data.config) PW.data.config.facturacion=FACT; }).catch(()=>toast("Los datos de facturación quedaron en este computador; no se pudieron guardar en POWER")),1000); }
 let factTimer=null;
 function renderFact(){ document.querySelectorAll("[data-fact]").forEach(el=>{ if(document.activeElement!==el) el.value=FACT[el.dataset.fact]||""; });
-  $("factChk").checked=S.factOn===true; $("factHint").textContent=S.documento==="B"&&S.factOn?"Con boleta de honorarios este cuadro no se imprime: los datos son de ING Estructural SpA.":"Se imprimen como un cuadro al final (Express: antes de la firma; Formal y Flexible: último punto de las condiciones). No se usan en Contrato marco."; }
+  $("factChk").checked=S.factOn!==false; $("factHint").textContent=S.documento==="B"&&S.factOn!==false?"Con boleta de honorarios este cuadro no se imprime: los datos son de ING Estructural SpA.":"Se imprimen como un cuadro al final (Express: antes de la firma; Formal y Flexible: último punto de las condiciones). No se usan en Contrato marco."; }
 function factSync(){ const pw=PW.logged&&PW.data&&PW.data.config&&PW.data.config.facturacion; if(pw){ FACT=factMerge(pw); LS.set("cot_fact",FACT); } renderFact(); }
 function tablaDatos(){
   return `<table><tbody>
