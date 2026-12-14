@@ -377,15 +377,15 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
     <div id="cmBox"></div>
   </fieldset>
 
-  <fieldset data-only="formal flexible marco">
+  <fieldset data-only="rapida formal flexible marco">
     <legend>Valores y vigencia</legend>
-    <div class="row" style="gap:6px;align-items:flex-end"><label for="validez" style="flex:1">Validez de la oferta<input id="validez" type="number" min="0" step="1"></label>
+    <div class="row" data-only="formal flexible marco" style="gap:6px;align-items:flex-end"><label for="validez" style="flex:1">Validez de la oferta<input id="validez" type="number" min="0" step="1"></label>
       <label for="validezU" style="width:110px">Unidad<select id="validezU"><option>días</option><option>días corridos</option><option>semanas</option></select></label></div>
     <div class="grid2">
       <label for="valorUF">Valor UF (UF del día de POWER)<input id="valorUF" type="number" step="0.01" min="0" readonly title="Se toma de POWER; use «Actualizar UF» para recargarla"></label>
-      <label for="iva">IVA (%)<input id="iva" type="number" step="0.1" min="0"></label>
-      <label for="conCLP">Monto en pesos en el resumen (punto 4)<select id="conCLP"><option value="no">No incluir (solo UF)</option><option value="si">Incluir columna en pesos</option></select></label>
-      <label for="documento">Documento de cobro<select id="documento"><option value="F">Factura ING Estructural (+ IVA)</option><option value="B">Boleta de honorarios G. Aguilera (sin IVA)</option></select></label>
+      <label for="iva" data-only="formal flexible marco">IVA (%)<input id="iva" type="number" step="0.1" min="0"></label>
+      <label for="conCLP">Monto en pesos (Express: bajo el total del cuadro; Formal y Flexible: resumen, punto 4)<select id="conCLP"><option value="no">No incluir (solo UF)</option><option value="si">Incluir columna en pesos</option></select></label>
+      <label for="documento" data-only="formal flexible marco">Documento de cobro<select id="documento"><option value="F">Factura ING Estructural (+ IVA)</option><option value="B">Boleta de honorarios G. Aguilera (sin IVA)</option></select></label>
     </div>
     <div class="row"><button type="button" class="btn x" id="ufHoy" style="color:var(--accent)">Actualizar UF</button><span class="hint" id="ufMsg"></span></div>
   </fieldset>
@@ -913,9 +913,11 @@ function cuadroBloques(M){
   const pad=Math.max(0,5-M.rows.length);
   const rows=[...M.rows.map(it=>esSec(it)?`<tr class="sec"><td colspan="4"><b>${esc(secTxt(it))}</b></td></tr>`:`<tr><td class="v">${esc(itemTxt(it))}</td><td class="num v">${num(it.hi)||""}</td><td class="num v">${num(it.hp)||""}</td><td class="tot">${f2(itemUF(it))}</td></tr>`),
     ...Array.from({length:pad},()=>`<tr><td class="v">&nbsp;</td><td class="v"></td><td class="v"></td><td class="tot">0,00</td></tr>`),
-    `<tr class="sum"><td>${M.bol?"TOTAL HONORARIOS (BRUTO)":"TOTAL NETO"}</td><td></td><td></td><td class="tot">${f2(M.t.neto)}</td></tr>`];
+    `<tr class="sum"><td>${M.bol?"TOTAL HONORARIOS (BRUTO)":"TOTAL NETO"}</td><td></td><td></td><td class="tot">${f2(M.t.neto)}</td></tr>`,
+    // Express con «Monto en pesos» (2026-12-14): total en CLP con la UF del panel, junto al total en UF (keepLast lo mantiene unido)
+    ...(S.tipo==="rapida"&&M.clp?[`<tr class="sum"><td colspan="3">${M.bol?"TOTAL HONORARIOS EN PESOS":"TOTAL NETO EN PESOS"}${M.vuf?` <span style="font-weight:400;font-size:10pt">(UF ${clp(M.vuf).replace("$ ","$")}${S.fecha?" al "+fdate(S.fecha):""})</span>`:""}</td><td class="tot">${M.vuf?clp(M.t.neto*M.vuf):ph("valor UF")}</td></tr>`]:[])];
   return [
-    {tabla:{pre:`<div class="band">A. COTIZACIÓN</div>`, cols:COLS_CUADRO, head:`<tr><th>ITEM</th><th>hh/ing.</th><th>hh/proy.</th><th>TOTAL (UF)</th></tr>`, rows, keepLast:2}},
+    {tabla:{pre:`<div class="band">A. COTIZACIÓN</div>`, cols:COLS_CUADRO, head:`<tr><th>ITEM</th><th>hh/ing.</th><th>hh/proy.</th><th>TOTAL (UF)</th></tr>`, rows, keepLast:S.tipo==="rapida"&&M.clp?3:2}},
     {html:`<table class="tc" style="margin-top:14px">${COLS_CUADRO}<thead><tr><th>B. ENTREGABLES</th><th>PLANOS A1</th><th>MDC<br>INFORME</th><th>EETT</th></tr></thead><tbody>
   <tr><td>Documentos</td><td class="num">—</td><td class="num"><b>${M.t.ent.m}</b></td><td class="num"><b>${M.t.ent.e}</b></td></tr>
   <tr><td>Planos</td><td class="num"><b>${M.t.ent.p}</b></td><td class="num">—</td><td class="num">—</td></tr></tbody></table>
