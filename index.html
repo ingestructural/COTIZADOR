@@ -874,9 +874,11 @@ const firmaImgHtml=(top,left)=>{ if(!firmaOn()) return ""; const q=firmaPos(), z
 const firma=()=>`<div class="firma"><div class="fb">${firmaImgHtml(firmaGeo().top,firmaGeo().left)}${FIRMA[0]}<br><span>${FIRMA[1]}<br>${ISO_HTML}${FIRMA[2]}</span></div></div>`;
 // Datos de facturación y transferencia (2026-12-14): opción por cotización (S.factOn) en Express, Formal y Flexible; nunca en Contrato marco.
 // Los datos son de la empresa y valen para todas: navegador (cot_fact) + POWER (cotizador_config/facturacion).
-// Razón social y RUT: certificado SII del usuario (76.987.907-2, DV verificado con módulo 11); dirección dictada por el usuario.
-const FACT_DEF={razon:"ING Estructural SpA", rut:"76.987.907-2", dir:"Angol 47, oficina 404, Concepción", banco:"", tipo:"", cta:"", mail:""};
-let FACT=Object.assign({},FACT_DEF,LS.get("cot_fact")||{});
+// Datos bancarios: planilla del usuario (2026-12-14). Razón social y RUT: certificado SII del usuario (76.987.907-2, DV verificado con módulo 11); dirección dictada por el usuario.
+const FACT_DEF={razon:"ING Estructural SpA", rut:"76.987.907-2", dir:"Angol 47, oficina 404, Concepción", banco:"Banco de Chile", tipo:"Cuenta corriente", cta:"00-225-75788-05", mail:"jgaguilera@ingestructural.cl"};
+// un dato en blanco guardado vuelve al valor de FACT_DEF
+const factMerge=o=>{ const F={...FACT_DEF}; Object.entries(o||{}).forEach(([k,v])=>{ if(String(v??"").trim()) F[k]=v; }); return F; };
+let FACT=factMerge(LS.get("cot_fact"));
 const factVisible=()=>S.tipo!=="marco"&&S.factOn===true&&S.documento!=="B";   // con boleta de honorarios no corresponden (los datos son de la SpA)
 function factTabla(){ const r=(k,v,t)=>`<tr><td class="k">${k}</td><td class="v">${val(v,t)}</td></tr>`;
   return `<table class="fact"><colgroup><col style="width:34%"><col></colgroup><tbody>
@@ -892,7 +894,7 @@ function factGuardar(){ LS.set("cot_fact",FACT); clearTimeout(factTimer);
 let factTimer=null;
 function renderFact(){ document.querySelectorAll("[data-fact]").forEach(el=>{ if(document.activeElement!==el) el.value=FACT[el.dataset.fact]||""; });
   $("factChk").checked=S.factOn===true; $("factHint").textContent=S.documento==="B"&&S.factOn?"Con boleta de honorarios este cuadro no se imprime: los datos son de ING Estructural SpA.":"Se imprimen como un cuadro al final (Express: antes de la firma; Formal y Flexible: último punto de las condiciones). No se usan en Contrato marco."; }
-function factSync(){ const pw=PW.logged&&PW.data&&PW.data.config&&PW.data.config.facturacion; if(pw){ FACT=Object.assign({},FACT_DEF,pw); LS.set("cot_fact",FACT); } renderFact(); }
+function factSync(){ const pw=PW.logged&&PW.data&&PW.data.config&&PW.data.config.facturacion; if(pw){ FACT=factMerge(pw); LS.set("cot_fact",FACT); } renderFact(); }
 function tablaDatos(){
   return `<table><tbody>
   <tr><td class="k">MANDANTE</td><td class="v" colspan="2">${val(S.mandante,"mandante")}</td></tr>
