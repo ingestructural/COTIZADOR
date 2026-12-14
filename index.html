@@ -341,25 +341,6 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
   </fieldset>
 
   <fieldset data-only="rapida formal flexible">
-    <legend>Datos de facturación y transferencia</legend>
-    <label class="chk"><input type="checkbox" id="factChk"> Incluir en la cotización</label>
-    <div class="hint" id="factHint">Se imprimen como un cuadro al final (Express: antes de la firma; Formal y Flexible: último punto de las condiciones). No se usan en Contrato marco.</div>
-    <details>
-      <summary>Datos de ING Estructural SpA</summary>
-      <p class="hint">Valen para todas las cotizaciones y se guardan en POWER. Un dato en blanco aparece marcado en naranja en la cotización.</p>
-      <label for="fa_razon">Razón social<input id="fa_razon" data-fact="razon"></label>
-      <div class="grid2">
-        <label for="fa_rut">RUT<input id="fa_rut" data-fact="rut"></label>
-        <label for="fa_dir">Dirección<input id="fa_dir" data-fact="dir"></label>
-        <label for="fa_banco">Banco<input id="fa_banco" data-fact="banco"></label>
-        <label for="fa_tipo">Tipo de cuenta<input id="fa_tipo" data-fact="tipo" placeholder="Cuenta corriente"></label>
-        <label for="fa_cta">N° de cuenta<input id="fa_cta" data-fact="cta"></label>
-        <label for="fa_mail">Correo para aviso de pago<input id="fa_mail" data-fact="mail" type="email"></label>
-      </div>
-    </details>
-  </fieldset>
-
-  <fieldset data-only="rapida formal flexible">
     <legend>Cuadro de ítems (HH)</legend>
     <table class="it" id="tItems">
       <thead><tr><th>Ítem</th><th>hh/ing.</th><th>hh/proy.</th><th style="text-align:right">UF</th><th></th></tr></thead>
@@ -430,6 +411,25 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
     <div id="ex5"></div>
     <button type="button" class="btn" data-addx="5" id="addX5">Agregar punto al 5</button>
     <button type="button" class="btn" id="usarPlantilla" data-only="flexible">Rellenar con textos de plantilla</button>
+  </fieldset>
+
+  <fieldset data-only="rapida formal flexible">
+    <legend>Datos de facturación y transferencia</legend>
+    <label class="chk"><input type="checkbox" id="factChk"> Incluir en la cotización</label>
+    <div class="hint" id="factHint">Se imprimen como un cuadro al final (Express: antes de la firma; Formal y Flexible: último punto de las condiciones). No se usan en Contrato marco.</div>
+    <details>
+      <summary>Datos de ING Estructural SpA</summary>
+      <p class="hint">Valen para todas las cotizaciones y se guardan en POWER. Un dato en blanco aparece marcado en naranja en la cotización.</p>
+      <label for="fa_razon">Razón social<input id="fa_razon" data-fact="razon"></label>
+      <div class="grid2">
+        <label for="fa_rut">RUT<input id="fa_rut" data-fact="rut"></label>
+        <label for="fa_dir">Dirección<input id="fa_dir" data-fact="dir"></label>
+        <label for="fa_banco">Banco<input id="fa_banco" data-fact="banco"></label>
+        <label for="fa_tipo">Tipo de cuenta<input id="fa_tipo" data-fact="tipo" placeholder="Cuenta corriente"></label>
+        <label for="fa_cta">N° de cuenta<input id="fa_cta" data-fact="cta"></label>
+        <label for="fa_mail">Correo para aviso de pago<input id="fa_mail" data-fact="mail" type="email"></label>
+      </div>
+    </details>
   </fieldset>
 
   <fieldset hidden>  <!-- sección oculta a pedido del usuario: la firma se maneja con el botón «Firmar» de la barra (Alt+clic para cambiarla) -->
