@@ -1442,8 +1442,15 @@ function entradas(){
   const C=(PW.data.cotizaciones||[]).map(c=>({k:"c",id:c.id,c,cli:cliK(c.mandante),cliN:cliNom(cliK(c.mandante),c.mandante),num:c.numero||"(sin N°)",rev:c.rev||"",proy:c.proyecto||"",estado:c.estado||"Borrador",tipo:c.tipo,fecha:c.fecha,guardado:c.guardado||"",neto:c.netoUF}));
   const A=archivadas().map(r=>({k:"a",id:"arch:"+r.id,r,cli:cliK(r.mandante),cliN:cliNom(cliK(r.mandante),r.mandante),num:r.numero||r.codigo||"(sin N°)",rev:r.rev||"",proy:r.proyecto||r.titulo||"",estado:"solo PDF",tipo:r.tipo,fecha:r.fecha,guardado:r.guardado||"",neto:r.neto}));
   // proyectos de POWER aún sin cotización (pedido del usuario 2026-11-25): aparecen bajo su cliente con el botón Cotizar
-  const conCot=new Set([...C.map(e=>e.c.proyId),...A.map(e=>e.r.proyId)].filter(Boolean)), cods=new Set([...C.map(e=>e.c.numero),...A.map(e=>e.num)].filter(Boolean));
-  const Pr=(PW.data.proyectos||[]).filter(p=>!conCot.has(p.id)&&!(p.codigo&&cods.has(p.codigo))).map(p=>({k:"p",id:"proy:"+p.id,p,cli:cliK(p.mandante),cliN:cliNom(cliK(p.mandante),p.mandante),num:p.codigo||"(sin código)",rev:"",proy:p.proyecto||"",estado:"Sin cotizar",tipo:"",fecha:p.creado,guardado:"",neto:null}));
+  // 2026-12-15: la lista refleja solo los proyectos vigentes de POWER. Un proyecto se da por cotizado también si la cotización
+  // tiene un código anterior del proyecto (POWER guarda en historial el código previo al cambiar mandante o año) o, cuando la
+  // cotización no está ligada a un proyecto existente, si coinciden cliente y nombre. Los cancelados no aparecen (POWER los oculta).
+  const P=PW.data.proyectos||[], ids=new Set(P.map(p=>p.id));
+  const conCot=new Set([...C.map(e=>e.c.proyId),...A.map(e=>e.r.proyId)].filter(Boolean)), cods=new Set([...C.map(e=>e.c.numero),...A.map(e=>e.num)].filter(Boolean).map(nzc));
+  const sueltas=new Set([...C.map(e=>e.c),...A.map(e=>e.r)].filter(x=>!x.proyId||!ids.has(x.proyId)).map(x=>cliK(x.mandante)+"|"+nzc(x.proyecto||x.titulo)).filter(k=>!k.endsWith("|")));
+  const codsDe=p=>[p.codigo,...(p.historial||[]).map(h=>h&&h.codigo)].filter(Boolean).map(nzc);
+  const cotizado=p=>conCot.has(p.id)||codsDe(p).some(k=>cods.has(k))||(nzc(p.proyecto)&&sueltas.has(cliK(p.mandante)+"|"+nzc(p.proyecto)));
+  const Pr=P.filter(p=>p.estado!=="Cancelado"&&!cotizado(p)).map(p=>({k:"p",id:"proy:"+p.id,p,cli:cliK(p.mandante),cliN:cliNom(cliK(p.mandante),p.mandante),num:p.codigo||"(sin código)",rev:"",proy:p.proyecto||"",estado:"Sin cotizar",tipo:"",fecha:p.creado,guardado:"",neto:null}));
   const ord=(a,b)=>String(b.guardado).localeCompare(String(a.guardado))||String(b.fecha||"").localeCompare(String(a.fecha||""));
   return [...[...C,...A].sort(ord),...Pr.sort(ord)];
 }
