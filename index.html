@@ -1559,7 +1559,13 @@ async function cambiarEstado(v){
   try{ await PW.put("cotizaciones",id,data); if(S.id===id){ S.estado=v; $("estado").value=v; LS.set(KEY,S); } renderClientes(); toast("Estado actualizado: "+v); }
   catch(x){ toast("No se pudo cambiar el estado: "+x.message); } }
 // Enlace desde POWER: cotizador-ing.netlify.app/#abrir=<id>
-function abrirDesdeEnlace(){
+// y #archivo=<id> (2026-12-15): «Pasar al Cotizador» de una cotización que está solo en Archivo ING (PDF) → abrirArchivada
+async function abrirDesdeEnlace(){
+  const a=location.hash.match(/^#archivo=(.+)$/);
+  if(a){ const id=decodeURIComponent(a[1]); history.replaceState(null,"",location.pathname);
+    if(!REG) await cargarArchivo();
+    if(!(REG||[]).some(r=>r.id===id)) return toast("No se encontró ese PDF en Archivo ING");
+    return abrirArchivada(id); }
   const m=location.hash.match(/^#abrir=(.+)$/); if(!m) return;
   const id=decodeURIComponent(m[1]), c=(PW.data.cotizaciones||[]).find(c=>c.id===id);
   history.replaceState(null,"",location.pathname);
@@ -1979,7 +1985,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&!$("pdfBox").hidde
 all(); if(!PW.logged&&!DEMO) $("loginBox").hidden=false; renderInicio();
 if(!DEMO&&"serviceWorker" in navigator&&location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
 if(PW.logged&&!DEMO) cargarPower();
-else if(!DEMO&&/^#abrir=/.test(location.hash)){ $("loginBox").hidden=false; toast("Inicie sesión para abrir la cotización"); }
+else if(!DEMO&&/^#(abrir|archivo)=/.test(location.hash)){ $("loginBox").hidden=false; toast("Inicie sesión para abrir la cotización"); }
 if(!PW.logged&&!DEMO&&!num(S.valorUF)) traerUF();
 </script>
 </body>
