@@ -90,6 +90,7 @@ body:not([data-view="clientes"]) #vClientes{display:none}
 .est-Emitida{background:var(--accent-soft);color:var(--accent)}
 .est-Aceptada{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
 .est-Rechazada{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.est-Oculto{background:transparent;border:1px dotted var(--muted);color:var(--muted);opacity:.7}
 .est-sin{background:transparent;border:1px dashed var(--muted);color:var(--muted)}
 .est-pdf{background:color-mix(in srgb,#7a5cc0 16%,transparent);color:#7a5cc0}
 .av{width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center;font-size:.75rem;font-weight:700;color:#fff;flex:0 0 auto}
@@ -310,7 +311,7 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
 <div class="view" id="vClientes">
  <div class="cli3">
   <div><h3>Clientes</h3><input id="buscaCli" type="search" placeholder="Filtrar clientes…" aria-label="Filtrar clientes"><div class="lst" id="lstCli"></div></div>
-  <div><h3 id="titCots">Cotizaciones</h3><div class="lst" id="lstCot"></div><p class="hint" style="margin:6px 2px 0">Clic para ver la ficha; doble clic para abrirla y editarla.</p></div>
+  <div><h3 id="titCots">Cotizaciones</h3><div class="lst" id="lstCot"></div><p class="hint" style="margin:6px 2px 0">Clic para ver la ficha; doble clic para abrirla y editarla.<span id="ocuTog"></span></p></div>
   <div id="ficha"></div>
  </div>
 </div>
@@ -593,6 +594,11 @@ const PW = (()=>{
     async getPdf(id){ await ensure();
       const r=await fetch(`${CFG.url}/rest/v1/docs?select=b64:data->>b64&col=eq.cotizaciones_pdf&id=eq.${encodeURIComponent(id)}`,{headers:hdr(true)});
       if(!r.ok) throw new Error("Error "+r.status); const j=await r.json(); if(!j[0]||!j[0].b64) throw new Error("PDF no encontrado"); return j[0].b64; },
+    async getDoc(col,id){ await ensure();
+      const r=await fetch(`${CFG.url}/rest/v1/docs?select=id,data&col=eq.${encodeURIComponent(col)}&id=eq.${encodeURIComponent(id)}`,{headers:hdr(true)});
+      if(r.status===401) throw Object.assign(new Error("La sesión expiró"),{code:"auth"}); if(!r.ok) throw new Error("Error "+r.status);
+      const j=await r.json(); return j[0]?{id:j[0].id,...j[0].data}:null; },
+    quitarCache(col,id){ cache[col]=(cache[col]||[]).filter(x=>x.id!==id); LS.set(K_C,cache); },
     async del(col,id){ await ensure();
       const r=await fetch(`${CFG.url}/rest/v1/docs?col=eq.${encodeURIComponent(col)}&id=eq.${encodeURIComponent(id)}&select=id`,{method:"DELETE",headers:{...hdr(true),Prefer:"return=representation"}});
       if(r.status===401) throw Object.assign(new Error("La sesión expiró"),{code:"auth"}); if(!r.ok) throw new Error("Error "+r.status);
@@ -1438,6 +1444,19 @@ const nzc=t=>String(t||"").toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g,"")
 const cliK=m=>{ const c=cliDeMandante(m); return c||nzc(m)||"(SIN CLIENTE)"; };
 const cliNom=(k,m)=>k==="CMPC"?"CMPC":k==="AASA"?"Arauco":(String(m||"").trim()||"(sin cliente)");
 const fechaTxt=f=>/^\d{4}-/.test(f||"")?fdate(f):String(f||"");
+// proyectos de POWER que el usuario quitó de la lista «Sin cotizar» (2026-12-15): solo se ocultan en el Cotizador, POWER no cambia
+let VER_OCULTOS=false;
+const ocultos=()=>((PW.data.config||{}).ocultos||{}).ids||[];
+async function setOcultos(ids){ const v={ids:[...new Set(ids)]}; PW.data.config=PW.data.config||{}; PW.data.config.ocultos=v; renderClientes();
+  if(PW.logged&&!DEMO) await PW.put("cotizador_config","ocultos",v); }
+async function quitarSinCotizar(p){
+  if(!PW.logged){ pedirLogin(); return; }
+  let r; try{ r=await PW.getDoc("proyectos",p.id); }catch(x){ if(x.code==="auth") pedirLogin(); else toast("No se pudo consultar POWER: "+x.message); return; }
+  if(!r){ PW.quitarCache("proyectos",p.id); SELCOT=null; renderClientes(); toast(`${p.codigo||"El proyecto"} ya no existe en POWER: se quitó de la lista`); return; }
+  if(!confirm(`${r.codigo||p.codigo||"Este proyecto"} sí existe en POWER (cliente «${r.mandante||"—"}», estado «${r.estado||"—"}»).\n\nAceptar: ocultarlo solo en el Cotizador (POWER no cambia; se puede volver a mostrar).\nCancelar: dejarlo en la lista.`)) return;
+  try{ await setOcultos([...ocultos(),p.id]); SELCOT=null; renderClientes(); toast(`${p.codigo||"Proyecto"} oculto en el Cotizador`); }
+  catch(x){ toast("No se pudo guardar en POWER: "+x.message); }
+}
 function entradas(){
   const C=(PW.data.cotizaciones||[]).map(c=>({k:"c",id:c.id,c,cli:cliK(c.mandante),cliN:cliNom(cliK(c.mandante),c.mandante),num:c.numero||"(sin N°)",rev:c.rev||"",proy:c.proyecto||"",estado:c.estado||"Borrador",tipo:c.tipo,fecha:c.fecha,guardado:c.guardado||"",neto:c.netoUF}));
   const A=archivadas().map(r=>({k:"a",id:"arch:"+r.id,r,cli:cliK(r.mandante),cliN:cliNom(cliK(r.mandante),r.mandante),num:r.numero||r.codigo||"(sin N°)",rev:r.rev||"",proy:r.proyecto||r.titulo||"",estado:"solo PDF",tipo:r.tipo,fecha:r.fecha,guardado:r.guardado||"",neto:r.neto}));
@@ -1450,7 +1469,9 @@ function entradas(){
   const sueltas=new Set([...C.map(e=>e.c),...A.map(e=>e.r)].filter(x=>!x.proyId||!ids.has(x.proyId)).map(x=>cliK(x.mandante)+"|"+nzc(x.proyecto||x.titulo)).filter(k=>!k.endsWith("|")));
   const codsDe=p=>[p.codigo,...(p.historial||[]).map(h=>h&&h.codigo)].filter(Boolean).map(nzc);
   const cotizado=p=>conCot.has(p.id)||codsDe(p).some(k=>cods.has(k))||(nzc(p.proyecto)&&sueltas.has(cliK(p.mandante)+"|"+nzc(p.proyecto)));
-  const Pr=P.filter(p=>p.estado!=="Cancelado"&&!cotizado(p)).map(p=>({k:"p",id:"proy:"+p.id,p,cli:cliK(p.mandante),cliN:cliNom(cliK(p.mandante),p.mandante),num:p.codigo||"(sin código)",rev:"",proy:p.proyecto||"",estado:"Sin cotizar",tipo:"",fecha:p.creado,guardado:"",neto:null}));
+  const ocu=new Set(ocultos());
+  const Pr=P.filter(p=>p.estado!=="Cancelado"&&!cotizado(p)&&(VER_OCULTOS||!ocu.has(p.id))).map(p=>({k:"p",id:"proy:"+p.id,p,cli:cliK(p.mandante),cliN:cliNom(cliK(p.mandante),p.mandante),num:p.codigo||"(sin código)",rev:"",proy:p.proyecto||"",estado:"Sin cotizar",tipo:"",fecha:p.creado,guardado:"",neto:null}));
+  Pr.forEach(e=>{ if(ocu.has(e.p.id)) e.estado="Oculto"; });
   const ord=(a,b)=>String(b.guardado).localeCompare(String(a.guardado))||String(b.fecha||"").localeCompare(String(a.fecha||""));
   return [...[...C,...A].sort(ord),...Pr.sort(ord)];
 }
@@ -1480,6 +1501,8 @@ function renderClientes(){
   $("titCots").textContent=g?"Cotizaciones de "+g.n:"Cotizaciones";
   if(!L.some(e=>e.id===SELCOT)) SELCOT=L[0]?L[0].id:null;
   $("lstCot").innerHTML=L.length?L.map(e=>`<button type="button" class="li${e.id===SELCOT?" on":""}" data-cot="${esc(e.id)}" data-cli="${esc(e.cli)}"><span class="t">${esc([e.num,e.rev?"Rev. "+e.rev:"",e.proy].filter(Boolean).join(" · "))}</span>${estChip(e.estado)}</button>`).join(""):'<div class="vacio">Elija un cliente</div>';
+  const nOc=(PW.data.proyectos||[]).filter(p=>ocultos().includes(p.id)&&cliK(p.mandante)===SELCLI).length;
+  $("ocuTog").innerHTML=nOc?` · ${nOc} proyecto${nOc===1?"":"s"} oculto${nOc===1?"":"s"}: <button type="button" class="btn x" data-vocu="1" style="color:var(--accent)">${VER_OCULTOS?"ocultar":"mostrar"}</button>`:"";
   renderFicha(L.find(e=>e.id===SELCOT));
 }
 const sigRev=r=>{ const A="ABCDEFGH", i=A.indexOf(r||""); return !r?"A":(i>=0&&i<A.length-1?A[i+1]:""); };
@@ -1498,7 +1521,7 @@ function renderFicha(e){
      <dt>Estado en POWER</dt><dd>${esc(p.estado||"—")}</dd><dt>Contacto</dt><dd>${esc(p.contacto||"—")}</dd>
      <dt>Ingreso</dt><dd>${esc(fechaTxt(p.creado))||"—"}</dd>${p.planta?`<dt>Planta</dt><dd>${esc(p.planta)}</dd>`:""}</dl>
      <span class="hint">Este proyecto de POWER aún no tiene cotización guardada en el Cotizador (ni PDF en Archivo ING con su código). Si la cotización se hizo fuera del Cotizador, adjunte su PDF para verla y pasarla al Cotizador; si no, elija el formato para crearla.</span>
-     <div class="acc"><button type="button" class="btn pri" data-fa="ext">Adjuntar cotización externa (PDF)…</button><input type="file" id="fExt" accept="application/pdf,.pdf" hidden></div>
+     <div class="acc"><button type="button" class="btn pri" data-fa="ext">Adjuntar cotización externa (PDF)…</button><input type="file" id="fExt" accept="application/pdf,.pdf" hidden>${ocultos().includes(p.id)?`<button type="button" class="btn" data-fa="mostrar">Volver a mostrar en la lista</button>`:`<button type="button" class="btn" data-fa="quitar" title="Revisa el proyecto en POWER: si ya no existe lo quita; si existe, ofrece ocultarlo solo en el Cotizador">Quitar de esta lista</button>`}</div>
      <b>Cotizar este proyecto como</b>
      <div class="acc">${cm?`<button type="button" class="btn pri" data-cz="marco" data-cli="${cm}">Contrato marco ${cm==="AASA"?"Arauco":"CMPC"}</button>`:""}<button type="button" class="btn${cm?"":" pri"}" data-cz="rapida">Express</button><button type="button" class="btn" data-cz="formal">Formal</button><button type="button" class="btn" data-cz="flexible">Flexible</button></div></div>`; return; }
   F.innerHTML=`<div class="ficha"><h3>${esc(e.num)}${e.rev?" · Rev. "+esc(e.rev):""}</h3>
@@ -1547,6 +1570,8 @@ function accionFicha(a){
   const e=entradas().find(x=>x.id===SELCOT); if(!e) return;
   if(a==="ver"){ const r=pdfsDe(e)[0]; if(r) pdfRegistro(r.id,"ver"); return; }
   if(a==="ext"){ $("fExt").click(); return; }
+  if(e.k==="p"&&a==="quitar"){ quitarSinCotizar(e.p); return; }
+  if(e.k==="p"&&a==="mostrar"){ setOcultos(ocultos().filter(x=>x!==e.p.id)).then(()=>toast("Proyecto visible otra vez")).catch(x=>toast("No se pudo guardar en POWER: "+x.message)); return; }
   if(e.k==="p"){ if(a==="mod") verFicha(".acc"); return; }   // proyecto sin cotización: no hay nada que abrir, se elige el formato con los botones Cotizar
   if(e.k==="a"&&(a==="mod"||a.startsWith("ext-"))){ abrirArchivada(e.r.id,a.startsWith("ext-")?a.slice(4):""); return; }
   const c=e.c;
@@ -1980,6 +2005,7 @@ $("vClientes").addEventListener("click",e=>{ const b=e.target.closest("button");
   else if(d.cot!==undefined){ if(e.detail>=2&&d.cot===SELCOT){ clearTimeout(verFichaT); accionFicha("mod"); return; }   // doble clic = Modificar (la lista se redibuja con el 1er clic, por eso no sirve dblclick)
     const F=$("ficha"); F.style.minHeight=F.offsetHeight+"px"; setTimeout(()=>{ F.style.minHeight=""; },600);   // que la página no se acorte entre los dos clics
     SELCOT=d.cot; revPend=null; renderClientes(); verFicha(); }
+  else if(d.vocu){ VER_OCULTOS=!VER_OCULTOS; renderClientes(); }
   else if(d.fa) accionFicha(d.fa);
   else if(d.cz){ const e=entradas().find(x=>x.id===SELCOT); if(e&&e.k==="p"){ const p=e.p; if(nuevaDe(d.cz,d.cli)!==false){ aplicarProyecto(p); toast("Cotización ligada a "+(p.codigo||"")+" · "+(p.proyecto||"")+"; se guarda sola en POWER"); } } }
   else if(d.pv) pdfRegistro(d.pv,"ver");
