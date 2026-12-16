@@ -1572,8 +1572,9 @@ function renderInicio(){
     return `<button type="button" class="cc" data-selcli="${esc(g.k)}" title="${esc(g.n+": "+n.map(([x,c])=>c+" "+(c===1?x[2]:x[3])).join(" · ")+(u?" · última: "+u.num+(u.rev?" Rev. "+u.rev:"")+" "+fCorta(u):""))}"><span class="cct">${avatar(g.k,g.n)}<span><b>${esc(g.n)}</b><small>${cot} cot.${sin?` · <span class="sinc">${sin} sin cotizar</span>`:""}${u?" · "+esc(fCorta(u)):""}</small></span></span>
      <span class="cbar">${n.map(([x,c])=>`<i style="width:${(100*c/g.L.length).toFixed(1)}%;background:${x[1]}"></i>`).join("")}</span></button>`; }).join("")
     :`<div class="lst"><div class="vacio">${sinPw?"Conecte POWER para ver sus clientes":q?"Ningún cliente coincide":"Aún no hay cotizaciones guardadas"}</div></div>`;
-  // pendientes: proyectos sin cotizar, borradores y emitidas sin respuesta; lo más reciente arriba
-  const P=E.filter(e=>["Sin cotizar","Borrador","Emitida"].includes(e.estado)).sort((a,b)=>ultF(b).localeCompare(ultF(a))), M=8;
+  // pendientes: proyectos sin cotizar y borradores (sin PDF emitido); lo más reciente arriba.
+  // 2026-12-16: las emitidas ya no van aquí; aceptar o rechazar se controla en POWER, no en el Cotizador (regla del usuario)
+  const P=E.filter(e=>["Sin cotizar","Borrador"].includes(e.estado)).sort((a,b)=>ultF(b).localeCompare(ultF(a))), M=8;
   const qu={"Sin cotizar":"ingreso","Borrador":"guardada","Emitida":"emitida"};
   $("iniPend").innerHTML=P.length?P.slice(0,M).map(e=>`<button type="button" class="li" data-cot="${esc(e.id)}" data-cli="${esc(e.cli)}"><span class="t">${esc(e.proy||"(sin nombre)")}<small>${esc([e.num+(e.rev?" Rev. "+e.rev:""),e.cliN,qu[e.estado]+" "+fCorta(e)].filter(Boolean).join(" · "))}</small></span>${estChip(e.estado)}</button>`).join("")+(P.length>M?`<button type="button" class="li" data-irtodo="1" style="color:var(--accent);font-weight:600">y ${P.length-M} más en Cotizaciones por cliente →</button>`:"")
     :`<div class="vacio">${sinPw?"Conecte POWER para ver sus pendientes":"Nada pendiente"}</div>`;
