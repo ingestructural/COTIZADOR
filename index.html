@@ -15,6 +15,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1a5fb4">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<!-- norma de emisión PDF ING: fuente única en mesa-ing/norma/ing-norma.js; lo que sigue es el respaldo -->
+<script src="/mesa-ing/norma/ing-norma.js"></script>
+<script>window.ING_NORMA=window.ING_NORMA||{empresa:'ING ESTRUCTURAL — Proyectos Civiles e Industriales',direccion:'Angol 47, of. 404, Concepción · +56 9 9884 7164',personal:'J. GERMÁN AGUILERA HAFNER — Ingeniero Civil',firma:['J. GERMÁN AGUILERA HAFNER','Ingeniero Civil','ING Estructural'],autor:'ING Estructural',papel:'letter'};</script>
 <script>window.PW_CFG = {"url": "https://tayuwtdfeworgvnzmwkz.supabase.co", "key": "sb_publishable_bjPqOTlpvh2GdhlZyH9PjQ_CI8G-71h"};</script>
 <style>
 /* Cotizador ING Estructural · editor a la izquierda, hojas tamaño carta a la derecha (se apilan en pantallas angostas) */
@@ -286,6 +289,8 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
 .page .fimg:hover{outline:1px dashed #1f6feb}
 .page .ph{color:#b04a00;font-style:italic}
 .page .ft{margin-top:auto;padding-top:16px}
+/* dirección del pie (norma PDF ING): ocupa el margen inferior, no quita alto al contenido de la hoja */
+.page .ft .dir{margin:1px 0 -13pt;font-size:8pt;line-height:12pt;height:12pt;color:#555}
 .page .ft div{border-top:1px solid var(--doc-navy);padding-top:4px;font-size:8pt;color:#555;display:flex;justify-content:space-between}
 .page .mini{width:100%}
 </style>
@@ -555,7 +560,7 @@ const TPL = {
  otras:["Los honorarios no incluyen gastos notariales, permisos, derechos municipales ni ensayos de laboratorio, salvo indicación expresa.","Cualquier modificación al alcance definido en la sección 2 será cotizada como trabajo adicional.","Movilización, alojamiento y viáticos para visitas a terreno fuera del radio urbano de la oficina se cotizan por separado, salvo que se indique lo contrario."]
 };
 let FIRMA_IMG=null;   // firma escaneada: se lee de POWER / navegador más abajo
-const FIRMA = ["J. GERMÁN AGUILERA HAFNER","Ingeniero Civil","ING Estructural"];   // la primera línea va en negrita
+const FIRMA = ING_NORMA.firma;   // la primera línea va en negrita
 const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 function nueva(tipo){return {
@@ -908,7 +913,7 @@ const val=(v,t)=>String(v??"").trim()?esc(v):ph(t);
 const hdr=(r1,r2)=>`<div class="hd"><img src="${LOGO_SRC}" alt="ING Estructural"><div class="r">${r1}<br><span>${r2}</span></div></div>`;
 const vigencia=()=>`${S.validez} ${S.validezU||"días"}`;
 const numRev=()=>[S.numero,S.rev?"Rev. "+S.rev:""].filter(Boolean).join(" · ");
-const pie=()=>`<div class="ft"><div><span>ING ESTRUCTURAL — Proyectos Civiles e Industriales</span><span>${esc(numRev())}</span></div></div>`;
+const pie=()=>`<div class="ft"><div><span>${esc(ING_NORMA.empresa)}</span><span>${esc(numRev())}</span></div><p class="dir">${esc(ING_NORMA.direccion)}</p></div>`;
 // firma escaneada (opcional): imagen guardada en la cuenta POWER (cotizador_config/firma), nunca en el código
 const ISO_HTML=`<img class="iso" src="${ISO_SRC}" alt="">`;
 const firmaOn=()=>!!(S.firmar===true&&FIRMA_IMG&&FIRMA_IMG.png);
@@ -1051,7 +1056,7 @@ function portadaFormal(){ const M=modelo();
     <tr><td class="k"><b>Plazo de ejecución</b></td><td>${plazoTxt()?esc(plazoTxt()):ph("plazo de ejecución")}</td></tr>
     <tr><td class="k"><b>Valor de la cotización</b></td><td>${valorTxt(M)?esc(valorTxt(M)):ph("ítems del cuadro")}</td></tr>
     <tr><td class="k"><b>Validez de la oferta</b></td><td>${S.validez?esc(vigencia()):ph("validez")}</td></tr>
-    <tr><td class="k"><b>Preparado por</b></td><td>J. Germán Aguilera Hafner, Ingeniero Civil</td></tr>
+    <tr><td class="k"><b>Preparado por</b></td><td>J. GERMÁN AGUILERA HAFNER, Ingeniero Civil</td></tr>
     <tr><td class="k"><b>Contacto oficina</b></td><td>ingestructural@ingestructural.cl</td></tr>
    </tbody></table>${firma()}`;
 }
@@ -1756,7 +1761,7 @@ function ponerCapaTexto(pdf,capa){
       capa.forEach((L,i)=>{ if(i>=N) return; pdf.setPage(i+1); pdf.setFont("helvetica","normal");
         L.forEach(l=>{ pdf.setFontSize(Math.max(4,l.h*72*0.78)); pdf.text(l.t,l.x,l.y+l.h*0.8,{renderingMode:"invisible"}); }); }); }
     const {cat,lay,guardado,...dat}=S;
-    pdf.setProperties({title:nombreArchivo("pdf").replace(/\.pdf$/,""),subject:"Cotización ING Estructural",creator:"Cotizador ING",keywords:"cotizador-ing:"+encodeURIComponent(JSON.stringify(dat))}); }
+    pdf.setProperties({title:nombreArchivo("pdf").replace(/\.pdf$/,""),subject:"Cotización ING Estructural",author:ING_NORMA.autor,creator:"Cotizador ING",keywords:"cotizador-ing:"+encodeURIComponent(JSON.stringify(dat))}); }
   catch(e){ console.warn("capa de texto",e); } }
 /* Guardar PDF (pedido del usuario 2026-11-25): toda emisión lleva revisión (la primera queda Rev. A).
    Si la cotización ya tiene un PDF emitido, pregunta: misma revisión (reemplaza el archivado de esa revisión) o la siguiente. */
