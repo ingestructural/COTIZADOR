@@ -613,6 +613,11 @@ const PW = (()=>{
       const r=await fetch(`${CFG.url}/rest/v1/docs?on_conflict=owner,col,id`,{method:"POST",headers:{...hdr(true),Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify([{owner:sess.uid,col,id,data,updated_at:new Date().toISOString()}])});
       if(r.status===401) throw Object.assign(new Error("La sesión expiró"),{code:"auth"}); if(!r.ok) throw new Error((await r.text().catch(()=>""))||("Error "+r.status));
       const L=(cache[col]=cache[col]||[]); const i=L.findIndex(x=>x.id===id); const row={...data,id}; if(i>=0) L[i]=row; else L.push(row); LS.set(K_C,cache); },
+    // lectura fresca de un documento (2026-12-16: antes de escribir en un proyecto de POWER, para no pisar cambios hechos en POWER)
+    async getDoc(col,id){ await ensure();
+      const r=await fetch(`${CFG.url}/rest/v1/docs?select=id,data&col=eq.${encodeURIComponent(col)}&id=eq.${encodeURIComponent(id)}`,{headers:hdr(true)});
+      if(r.status===401) throw Object.assign(new Error("La sesión expiró"),{code:"auth"}); if(!r.ok) throw new Error("Error "+r.status);
+      const j=await r.json(); return j[0]?{id:j[0].id,...j[0].data}:null; },
     // Registro de PDF: colección aparte, no se carga con load() ni se guarda en el navegador
     async putPdf(id,data){ await ensure(); if(!sess.uid) throw Object.assign(new Error("Vuelva a iniciar sesión"),{code:"auth"});
       const r=await fetch(`${CFG.url}/rest/v1/docs`,{method:"POST",headers:{...hdr(true),Prefer:"return=minimal"},body:JSON.stringify([{owner:sess.uid,col:"cotizaciones_pdf",id,data,updated_at:new Date().toISOString()}])});
@@ -1410,6 +1415,7 @@ async function guardarAuto(forzar){
   const prev=(PW.data.cotizaciones||[]).find(c=>c.id===S.id); if(!forzar&&prev&&cotSinMeta(prev)===cotSinMeta(S)){ if(S.guardado) $("guardMsg").textContent=`Guardada ${new Date(S.guardado).toLocaleString("es-CL")}`; return true; }
   autoBusy=true;
   try{ const data={...S, netoUF:Math.round(totales().neto*100)/100, guardado:new Date().toISOString()}; delete data.id; await PW.put("cotizaciones",S.id,data); S.guardado=data.guardado; LS.set(KEY,S); renderGuardadas();
+    if(S.estado!=="Borrador"&&(!prev||prev.estado!==S.estado)) syncProyecto({...data,id:S.id});
     $("guardMsg").textContent=`Guardada automáticamente en POWER · ${new Date(S.guardado).toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"})}`; return true; }
   catch(e){ $("guardMsg").textContent="No se pudo guardar en POWER: "+e.message+" (se reintenta con el próximo cambio)"; if(e.code==="auth") $("loginBox").hidden=false; return false; }
   finally{ autoBusy=false; if(autoPend){ autoPend=false; setTimeout(()=>guardarAuto(false),300); } } }
@@ -1418,7 +1424,38 @@ document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==
 window.addEventListener("pagehide",()=>{ if(autoT) guardarAuto(false); });
 // al emitir (PDF, Word o correo): guarda la cotización y archiva el PDF en el registro
 async function emitida(blob){ if(DEMO||!PW.logged) return; if(S.estado==="Borrador"){ S.estado="Emitida"; $("estado").value="Emitida"; LS.set(KEY,S); }
-  if(await guardarAuto(true)) await archivarPdf(S.guardado,blob); }
+  if(await guardarAuto(true)){ await archivarPdf(S.guardado,blob); syncProyecto({...S,netoUF:Math.round(totales().neto*100)/100}); } }
+/* POWER sigue a la cotización (pedido del usuario 2026-12-16): al emitir (Guardar PDF) y al cambiar el estado, el proyecto ligado
+   toma de la cotización vigente el nombre, el contacto y el monto; Aceptada / Rechazada mueven el estado solo si el proyecto sigue «En oferta»;
+   al pasar a Aceptada, entrega = hoy + plazo. Los borradores no tocan POWER. */
+const SYNC_T={};
+function syncProyecto(c){ if(DEMO||!PW.logged||!c||!c.proyId) return; clearTimeout(SYNC_T[c.id]); SYNC_T[c.id]=setTimeout(()=>syncProyectoYa(c),1200); }
+const EST_POWER={Aceptada:"Solicitar ODC",Rechazada:"No adjudicado"};
+const UPc=v=>String(v||"").trim().replace(/\s+/g," ").toLocaleUpperCase("es-CL");
+const TITLEc=v=>String(v||"").trim().toLocaleLowerCase("es-CL").replace(/(^|[\s\-\/(.])(\p{L})/gu,(m,a,b)=>a+b.toLocaleUpperCase("es-CL"));
+function masPlazo(iso,n,u){ const d=new Date(iso+"T12:00:00"); n=Math.round(num(n)); if(!(n>0)) return "";
+  if(u==="semanas") d.setDate(d.getDate()+7*n); else if(u==="meses") d.setMonth(d.getMonth()+n);
+  else if(u==="días hábiles"){ let k=n; while(k>0){ d.setDate(d.getDate()+1); if(d.getDay()%6) k--; } }   // lunes a viernes; no descuenta feriados
+  else d.setDate(d.getDate()+n);
+  return d.toISOString().slice(0,10); }
+async function syncProyectoYa(c){
+  // cotización vigente del proyecto: si otra cotización del mismo proyecto está Aceptada, esa manda (mismo criterio que POWER)
+  const otras=(PW.data.cotizaciones||[]).filter(x=>x.proyId===c.proyId&&x.id!==c.id);
+  if(c.estado!=="Aceptada"&&otras.some(x=>x.estado==="Aceptada")) return;
+  let p; try{ p=await PW.getDoc("proyectos",c.proyId); }catch(x){ toast("No se pudo actualizar el proyecto en POWER: "+x.message); return; }
+  if(!p) return;
+  const {id,...old}=p, upd={}, cambios=[];
+  const nom=UPc(c.proyecto); if(nom&&nom!==old.proyecto&&!(PW.data.proyectos||[]).some(x=>x.id!==id&&UPc(x.proyecto)===nom)){ upd.proyecto=nom; upd.descripcion=""; cambios.push("nombre"); }
+  const con=TITLEc(c.contacto); if(con&&con!==old.contacto){ upd.contacto=con; cambios.push("contacto"); }
+  const neto=num(c.netoUF), doc=old.documento==="B"||old.documento==="F"?old.documento:(c.documento==="B"?"B":"F");
+  const tot=Math.round((doc==="B"?neto:neto*(1+(num(c.iva)||19)/100))*100)/100;
+  if(tot>0&&Math.abs(tot-num(old.montoUF))>=0.005){ upd.montoUF=tot; cambios.push("monto "+f2(tot)+" UF"); }
+  const est=EST_POWER[c.estado]; if(est&&old.estado==="En oferta"){ upd.estado=est; cambios.push("estado «"+est+"»");
+    if(c.estado==="Aceptada"){ const ent=masPlazo(today(),c.plazo,c.plazoU); if(ent){ upd.entrega=ent; cambios.push("entrega "+fdate(ent)); } } }
+  if(!cambios.length) return;
+  try{ await PW.put("proyectos",id,{...old,...upd}); toast("POWER actualizado ("+(old.codigo||"proyecto")+"): "+cambios.join(", ")); }
+  catch(x){ toast("No se pudo actualizar el proyecto en POWER: "+x.message); }
+}
 /* ---------------- Registro de PDF (se archiva al guardar en POWER) ---------------- */
 let REG=null;
 const blobB64=b=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]);r.onerror=()=>ko(r.error);r.readAsDataURL(b);});
@@ -1617,7 +1654,7 @@ function accionFicha(a){
 }
 async function cambiarEstado(v){
   const e=entradas().find(x=>x.id===SELCOT); if(!e||e.k!=="c") return; const {id,...data}=e.c; data.estado=v;
-  try{ await PW.put("cotizaciones",id,data); if(S.id===id){ S.estado=v; $("estado").value=v; LS.set(KEY,S); } renderClientes(); toast("Estado actualizado: "+v); }
+  try{ await PW.put("cotizaciones",id,data); if(S.id===id){ S.estado=v; $("estado").value=v; LS.set(KEY,S); } renderClientes(); toast("Estado actualizado: "+v); if(v!=="Borrador") syncProyecto({...data,id}); }
   catch(x){ toast("No se pudo cambiar el estado: "+x.message); } }
 // Enlace desde POWER: cotizador-ing.netlify.app/#abrir=<id>
 // y #archivo=<id> (2026-12-15): «Pasar al Cotizador» de una cotización que está solo en Archivo ING (PDF) → abrirArchivada
