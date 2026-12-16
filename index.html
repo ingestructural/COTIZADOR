@@ -676,7 +676,7 @@ async function refrescarPower(){
   finally{ $("refrescar").disabled=false; } }
 async function cargarPower(){
   try{ await PW.load(); { const rc=(PW.data.config||{}).catalogo; if(rc){ aplicarCatalogo(rc); LS.set(K_CAT,rc); } else guardarCatalogo(); fillFields(); renderItems(); renderCat(); updTotals(); renderDoc(); }
-    renderPwState(); renderGuardadas(); cargarArchivo(); firmaSync(); factSync(); condSync(); renderDoc(); toast("Datos de POWER cargados"); abrirDesdeEnlace(); if(!num(S.valorUF)) traerUF(); }
+    renderPwState(); renderGuardadas(); cargarArchivo(); firmaSync(); factSync(); condSync(); renderDoc(); toast("Datos de POWER cargados"); abrirDesdeEnlace(); montosCero(); if(!num(S.valorUF)) traerUF(); }
   catch(e){ if(e.code==="auth"){ $("loginBox").hidden=false; $("lgMsg").textContent=e.message==="Sin sesión"?"":e.message; renderPwState(); } else toast("No se pudo leer POWER: "+e.message); }
 }
 function aplicarProyecto(p){
@@ -1416,6 +1416,7 @@ async function guardarAuto(forzar){
   autoBusy=true;
   try{ const data={...S, netoUF:Math.round(totales().neto*100)/100, guardado:new Date().toISOString()}; delete data.id; await PW.put("cotizaciones",S.id,data); S.guardado=data.guardado; LS.set(KEY,S); renderGuardadas();
     if(S.estado!=="Borrador"&&(!prev||prev.estado!==S.estado)) syncProyecto({...data,id:S.id});
+    else if(S.proyId) montosCero([S.proyId]);
     $("guardMsg").textContent=`Guardada automáticamente en POWER · ${new Date(S.guardado).toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"})}`; return true; }
   catch(e){ $("guardMsg").textContent="No se pudo guardar en POWER: "+e.message+" (se reintenta con el próximo cambio)"; if(e.code==="auth") $("loginBox").hidden=false; return false; }
   finally{ autoBusy=false; if(autoPend){ autoPend=false; setTimeout(()=>guardarAuto(false),300); } } }
@@ -1438,6 +1439,23 @@ function masPlazo(iso,n,u){ const d=new Date(iso+"T12:00:00"); n=Math.round(num(
   else if(u==="días hábiles"){ let k=n; while(k>0){ d.setDate(d.getDate()+1); if(d.getDay()%6) k--; } }   // lunes a viernes; no descuenta feriados
   else d.setDate(d.getDate()+n);
   return d.toISOString().slice(0,10); }
+/* Proyecto con monto 0 en POWER (pedido 2026-12-16): se le guarda el monto de su cotización vigente, con la misma regla que POWER usaba
+   solo en pantalla (aplicarCotizaciones): la Aceptada; si no hay, la guardada más reciente con monto; factura con IVA, boleta en bruto.
+   Corre al cargar POWER (todos los proyectos) y al guardar una cotización ligada (incluso borrador). Nunca reemplaza un monto distinto de 0. */
+const netoCot=c=>{ const g=num(c.netoUF); if(g>0) return g; return (c.items||[]).reduce((a,it)=>{ const n=String(it.n||"").trim(); if(!n||/^#/.test(n)) return a; const f=num(it.uf); return a+(f>0?f:num(it.hi)*num(c.tIng)+num(it.hp)*num(c.tProy)); },0); };
+const cotsDeProy=p=>{ const cs=[p.codigo,...(p.historial||[]).map(h=>h&&h.codigo)].filter(Boolean); return (PW.data.cotizaciones||[]).filter(c=>c.proyId===p.id||(c.numero&&cs.includes(c.numero))); };
+const cotVigenteDe=p=>cotsDeProy(p).sort((a,b)=>(b.estado==="Aceptada")-(a.estado==="Aceptada")||((netoCot(b)>0)-(netoCot(a)>0))||String(b.guardado||"").localeCompare(String(a.guardado||"")))[0]||null;
+const totalPower=(c,doc)=>Math.round((doc==="B"?netoCot(c):netoCot(c)*(1+(num(c.iva)||19)/100))*100)/100;
+let montosBusy=false;
+async function montosCero(ids){ if(DEMO||!PW.logged||montosBusy) return; montosBusy=true; const hechos=[];
+  try{ const P=(PW.data.proyectos||[]).filter(p=>(!ids||ids.includes(p.id))&&!(num(p.montoUF)>0)&&p.estado!=="Cancelado");
+    for(const p0 of P){ const c=cotVigenteDe(p0); if(!c) continue;
+      const p=await PW.getDoc("proyectos",p0.id); if(!p||num(p.montoUF)>0) continue;   // relee: si en POWER ya tiene monto, no se toca
+      const {id,...old}=p, doc=old.documento==="B"||old.documento==="F"?old.documento:(c.documento==="B"?"B":"F"), tot=totalPower(c,doc); if(!(tot>0)) continue;
+      await PW.put("proyectos",id,{...old,montoUF:tot,documento:doc}); hechos.push((old.codigo||"")+" "+f2(tot)+" UF"); } }
+  catch(x){ toast("No se pudo completar el monto de proyectos en POWER: "+x.message); }
+  finally{ montosBusy=false; }
+  if(hechos.length) toast(hechos.length===1?"POWER: monto del proyecto "+hechos[0]+" tomado de su cotización":"POWER: "+hechos.length+" proyectos con monto 0 tomaron el monto de su cotización"); }
 async function syncProyectoYa(c){
   // cotización vigente del proyecto: si otra cotización del mismo proyecto está Aceptada, esa manda (mismo criterio que POWER)
   const otras=(PW.data.cotizaciones||[]).filter(x=>x.proyId===c.proyId&&x.id!==c.id);
