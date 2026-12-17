@@ -1386,9 +1386,14 @@ function verRevision(res,blob,reg){
   if(blob) $("impPdf").onclick=async()=>{ $("impBox").hidden=true; try{ await mostrarPdf(await blob.arrayBuffer(),reg); }catch(e){} };
   $("impBox").hidden=false; $("impOk").focus(); }
 // tipo: formato elegido al pasar al cotizador (Express por defecto, pedido del usuario 2026-12-02)
+// si algo falla al leer o pasar el PDF, se avisa el motivo (2026-12-15: antes se detenía sin mensaje y no guardaba)
 async function abrirArchivada(id,tipoSel){
+  try{ await abrirArchivada0(id,tipoSel); }
+  catch(e){ console.error(e); toast("No se pudo pasar la cotización al Cotizador: "+(e&&e.message||e)); }
+}
+async function abrirArchivada0(id,tipoSel){
   const r=(REG||[]).find(x=>x.id===id); if(!r) return toast("Elija una cotización de la lista");
-  if(conDatos()&&!S.guardado&&!confirm("La cotización abierta no está guardada en POWER (no tiene proyecto ni N°). ¿Descartarla y continuar?")) return;
+  if(conDatos()&&!S.guardado&&!confirm("La cotización abierta no está guardada en POWER (no tiene proyecto ni N°). ¿Descartarla y continuar?")) return toast("Traspaso cancelado: la cotización abierta sigue igual");
   const iso=f=>{ const m=String(f||"").match(/^(\d{2})-(\d{2})-(\d{4})$/); return m?`${m[3]}-${m[2]}-${m[1]}`:(/^\d{4}-\d{2}-\d{2}/.test(f||"")?String(f).slice(0,10):""); };
   const esPdf=/\.pdf$/i.test(r.archivo||"")||!r.mime||r.mime==="application/pdf";
   const tipo=["rapida","formal","flexible"].includes(tipoSel)?tipoSel:["rapida","formal","flexible"].includes(r.tipo)?r.tipo:"rapida";
