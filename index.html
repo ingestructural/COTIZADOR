@@ -15,6 +15,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1a5fb4">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<!-- norma de emisión PDF ING: fuente única en mesa-ing/norma/ing-norma.js; lo que sigue es el respaldo -->
+<script src="https://ingestructural.github.io/mesa-ing/norma/ing-norma.js"></script>
+<script>window.ING_NORMA=window.ING_NORMA||{empresa:'ING ESTRUCTURAL — Proyectos Civiles e Industriales',direccion:'Angol 47, of. 404, Concepción · +56 9 9884 7164',personal:'J. GERMÁN AGUILERA HAFNER — Ingeniero Civil',firma:['J. GERMÁN AGUILERA HAFNER','Ingeniero Civil','ING Estructural'],autor:'ING Estructural',papel:'letter'};</script>
 <script>window.PW_CFG = {"url": "https://tayuwtdfeworgvnzmwkz.supabase.co", "key": "sb_publishable_bjPqOTlpvh2GdhlZyH9PjQ_CI8G-71h"};</script>
 <style>
 /* Cotizador ING Estructural · editor a la izquierda, hojas tamaño carta a la derecha (se apilan en pantallas angostas) */
@@ -108,15 +111,41 @@ body:not([data-view="clientes"]) #vClientes{display:none}
 .li em{font-style:normal;color:var(--muted);white-space:nowrap;font-weight:400}
 .li .t{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .lst .vacio{padding:10px;color:var(--muted);font-size:.92rem}
-/* botón bajo «Nueva cotización» en Inicio (pedido 2026-11-30) */
-.irCli{margin:18px 0 6px}#irClientes{font-size:1.05rem;padding:10px 22px;border-radius:8px}
+/* Inicio, parte inferior (propuesta C, 2026-12-16): tarjetas por cliente + pendientes */
+.iniC{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px;align-items:start}
+@media (max-width:900px){.iniC{grid-template-columns:minmax(0,1fr)}}
+.iniCli,.iniSide{display:flex;flex-direction:column;gap:12px;min-width:0}
+.iniH{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.iniH .ttl{margin:0}
+.lnk{font:inherit;font-weight:600;border:0;background:none;color:var(--accent);cursor:pointer;padding:2px 0}.lnk:hover{text-decoration:underline}
+.cliCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:1100px){.cliCards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.cliCards{grid-template-columns:minmax(0,1fr)}}
+.cc{font:inherit;text-align:left;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;cursor:pointer;transition:transform .15s,box-shadow .15s,border-color .15s}
+.cc:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 6px 18px rgba(26,95,180,.12)}
+.cc .cct{display:flex;gap:10px;align-items:center;min-width:0}.cc .cct>span:last-child{min-width:0}
+.cc .av{width:26px;height:26px;font-size:.68rem}.cc .sinc{color:var(--warn)}
+.cc .cct b{font-size:.95rem;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cc .cct small{display:block;color:var(--muted);font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cbar{display:flex;height:5px;border-radius:99px;overflow:hidden;background:var(--line)}.cbar i{display:block}
+.cleg{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:.8rem;color:var(--muted)}
+.cleg span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--c)}
+.cc .ult{font-size:.85rem;border-top:1px solid var(--line);padding-top:8px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cc .ult b{color:var(--fg);font-weight:600}
+.lst.pend .li{align-items:flex-start}.lst.pend .li .t{white-space:normal}
+.lst.pend .li small{display:block;color:var(--muted);font-size:.82rem}
+.lst .mas{padding:8px 12px;color:var(--muted);font-size:.88rem;border-top:1px solid var(--line)}
+@media (prefers-reduced-motion:reduce){.cc{transition:none}.cc:hover{transform:none}}
+/* Por cliente: la ficha se despliega bajo la cotización elegida (2026-12-16) */
+#lstCot #ficha{border-top:1px solid var(--line);padding:0 0 4px}
+#lstCot #ficha .ficha{border:0;border-radius:0;box-shadow:inset 4px 0 0 var(--accent);background:color-mix(in srgb,var(--accent-soft) 35%,var(--panel));animation:fichaIn .2s ease-out}
+#lstCot #ficha .ficha>h3{display:none}
+@keyframes fichaIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#lstCot #ficha .ficha{animation:none}}
 body[data-view="clientes"] .v-nocli{display:none!important}
 #vClientes .cli3{margin-top:24px}
 #seguirBox{margin-bottom:12px}
 .cli3{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:18px;align-items:start}
 .cli3 #ficha{grid-column:1/-1}
-.cli3 .lst{max-height:46vh}
-.cli3 .lst{overflow-y:auto}
+#lstCli{max-height:60vh;overflow-y:auto}
 .ficha{background:var(--panel);border:1px solid var(--accent);border-radius:12px;box-shadow:0 6px 18px rgba(26,95,180,.10);padding:16px;display:flex;flex-direction:column;gap:10px}
 .ficha dl{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:6px 16px;margin:0;font-size:.95rem}
 @media (max-width:700px){.ficha dl{grid-template-columns:auto minmax(0,1fr)}}
@@ -261,6 +290,8 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
 .page .fimg:hover{outline:1px dashed #1f6feb}
 .page .ph{color:#b04a00;font-style:italic}
 .page .ft{margin-top:auto;padding-top:16px}
+/* dirección del pie (norma PDF ING): ocupa el margen inferior, no quita alto al contenido de la hoja */
+.page .ft .dir{margin:1px 0 -13pt;font-size:8pt;line-height:12pt;height:12pt;color:#555}
 .page .ft div{border-top:1px solid var(--doc-navy);padding-top:4px;font-size:8pt;color:#555;display:flex;justify-content:space-between}
 .page .mini{width:100%}
 </style>
@@ -297,13 +328,19 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
         <div class="row cmb"><button type="button" class="btn pri" data-nt="marco" data-cli="CMPC">CMPC</button><button type="button" class="btn pri" data-nt="marco" data-cli="AASA">Arauco</button></div></div></div>
     </div>
   </section>
-  <div class="irCli"><button type="button" class="btn pri" id="irClientes">Cotizaciones por cliente</button></div>
-  <section class="exist">
-    <h3 class="ttl">Trabajar una existente</h3>
+  <section class="iniC">
+   <div class="iniCli">
+    <div class="iniH"><h3 class="ttl">Clientes</h3><button type="button" class="lnk" id="irClientes">Cotizaciones por cliente →</button></div>
+    <div class="sbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 L21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><input id="buscaIni" type="search" placeholder="Buscar cliente, N° o proyecto…" aria-label="Buscar cliente o cotización"></div>
+    <div class="lst" id="iniLista" hidden></div>
+    <div class="cliCards" id="iniCards"></div>
+   </div>
+   <div class="iniSide">
     <div id="seguirBox" hidden><button type="button" class="seguir" id="seguir"></button></div>
-    <div class="sbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 L21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><input id="buscaIni" type="search" placeholder="Buscar por N°, cliente o proyecto…" aria-label="Buscar cotización"></div>
-    <div class="lst" id="iniLista"></div>
-    <div class="row" style="margin-top:10px;align-items:center;gap:10px;flex-wrap:wrap"><button type="button" class="btn" id="impCot">📥 Importar cotización…</button><span class="hint">Archivo .json con una cotización hecha fuera del Cotizador (p. ej. en Word); queda guardada en POWER.</span><input type="file" id="impFile" accept=".json,application/json" hidden></div>
+    <h3 class="ttl" style="font-size:1.35rem;margin:0">Pendientes</h3>
+    <div class="lst pend" id="iniPend"></div>
+    <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><button type="button" class="btn" id="impCot" title="Archivo .json con una cotización hecha fuera del Cotizador (p. ej. en Word); queda guardada en POWER">📥 Importar cotización…</button><input type="file" id="impFile" accept=".json,application/json" hidden></div>
+   </div>
   </section>
  </div>
 </div>
@@ -311,7 +348,7 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
 <div class="view" id="vClientes">
  <div class="cli3">
   <div><h3>Clientes</h3><input id="buscaCli" type="search" placeholder="Filtrar clientes…" aria-label="Filtrar clientes"><div class="lst" id="lstCli"></div></div>
-  <div><h3 id="titCots">Cotizaciones</h3><div class="lst" id="lstCot"></div><p class="hint" style="margin:6px 2px 0">Clic para ver la ficha; doble clic para abrirla y editarla.<span id="ocuTog"></span></p></div>
+  <div><h3 id="titCots">Cotizaciones</h3><div class="lst" id="lstCot"></div><p class="hint" style="margin:6px 2px 0">Clic para ver la ficha; otro clic la cierra. Para editar use Modificar.<span id="ocuTog"></span></p></div>
   <div id="ficha"></div>
  </div>
 </div>
@@ -524,7 +561,7 @@ const TPL = {
  otras:["Los honorarios no incluyen gastos notariales, permisos, derechos municipales ni ensayos de laboratorio, salvo indicación expresa.","Cualquier modificación al alcance definido en la sección 2 será cotizada como trabajo adicional.","Movilización, alojamiento y viáticos para visitas a terreno fuera del radio urbano de la oficina se cotizan por separado, salvo que se indique lo contrario."]
 };
 let FIRMA_IMG=null;   // firma escaneada: se lee de POWER / navegador más abajo
-const FIRMA = ["J. GERMÁN AGUILERA HAFNER","Ingeniero Civil","ING Estructural"];   // la primera línea va en negrita
+const FIRMA = ING_NORMA.firma;   // la primera línea va en negrita
 const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 function nueva(tipo){return {
@@ -584,6 +621,11 @@ const PW = (()=>{
       const r=await fetch(`${CFG.url}/rest/v1/docs?on_conflict=owner,col,id`,{method:"POST",headers:{...hdr(true),Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify([{owner:sess.uid,col,id,data,updated_at:new Date().toISOString()}])});
       if(r.status===401) throw Object.assign(new Error("La sesión expiró"),{code:"auth"}); if(!r.ok) throw new Error((await r.text().catch(()=>""))||("Error "+r.status));
       const L=(cache[col]=cache[col]||[]); const i=L.findIndex(x=>x.id===id); const row={...data,id}; if(i>=0) L[i]=row; else L.push(row); LS.set(K_C,cache); },
+    // lectura fresca de un documento (2026-12-16: antes de escribir en un proyecto de POWER, para no pisar cambios hechos en POWER)
+    async getDoc(col,id){ await ensure();
+      const r=await fetch(`${CFG.url}/rest/v1/docs?select=id,data&col=eq.${encodeURIComponent(col)}&id=eq.${encodeURIComponent(id)}`,{headers:hdr(true)});
+      if(r.status===401) throw Object.assign(new Error("La sesión expiró"),{code:"auth"}); if(!r.ok) throw new Error("Error "+r.status);
+      const j=await r.json(); return j[0]?{id:j[0].id,...j[0].data}:null; },
     // Registro de PDF: colección aparte, no se carga con load() ni se guarda en el navegador
     async putPdf(id,data){ await ensure(); if(!sess.uid) throw Object.assign(new Error("Vuelva a iniciar sesión"),{code:"auth"});
       const r=await fetch(`${CFG.url}/rest/v1/docs`,{method:"POST",headers:{...hdr(true),Prefer:"return=minimal"},body:JSON.stringify([{owner:sess.uid,col:"cotizaciones_pdf",id,data,updated_at:new Date().toISOString()}])});
@@ -594,10 +636,6 @@ const PW = (()=>{
     async getPdf(id){ await ensure();
       const r=await fetch(`${CFG.url}/rest/v1/docs?select=b64:data->>b64&col=eq.cotizaciones_pdf&id=eq.${encodeURIComponent(id)}`,{headers:hdr(true)});
       if(!r.ok) throw new Error("Error "+r.status); const j=await r.json(); if(!j[0]||!j[0].b64) throw new Error("PDF no encontrado"); return j[0].b64; },
-    async getDoc(col,id){ await ensure();
-      const r=await fetch(`${CFG.url}/rest/v1/docs?select=id,data&col=eq.${encodeURIComponent(col)}&id=eq.${encodeURIComponent(id)}`,{headers:hdr(true)});
-      if(r.status===401) throw Object.assign(new Error("La sesión expiró"),{code:"auth"}); if(!r.ok) throw new Error("Error "+r.status);
-      const j=await r.json(); return j[0]?{id:j[0].id,...j[0].data}:null; },
     quitarCache(col,id){ cache[col]=(cache[col]||[]).filter(x=>x.id!==id); LS.set(K_C,cache); },
     async del(col,id){ await ensure();
       const r=await fetch(`${CFG.url}/rest/v1/docs?col=eq.${encodeURIComponent(col)}&id=eq.${encodeURIComponent(id)}&select=id`,{method:"DELETE",headers:{...hdr(true),Prefer:"return=representation"}});
@@ -647,7 +685,7 @@ async function refrescarPower(){
   finally{ $("refrescar").disabled=false; } }
 async function cargarPower(){
   try{ await PW.load(); { const rc=(PW.data.config||{}).catalogo; if(rc){ aplicarCatalogo(rc); LS.set(K_CAT,rc); } else guardarCatalogo(); fillFields(); renderItems(); renderCat(); updTotals(); renderDoc(); }
-    renderPwState(); renderGuardadas(); cargarArchivo(); firmaSync(); factSync(); condSync(); renderDoc(); toast("Datos de POWER cargados"); abrirDesdeEnlace(); if(!num(S.valorUF)) traerUF(); }
+    renderPwState(); renderGuardadas(); cargarArchivo(); firmaSync(); factSync(); condSync(); renderDoc(); toast("Datos de POWER cargados"); abrirDesdeEnlace(); montosCero(); if(!num(S.valorUF)) traerUF(); }
   catch(e){ if(e.code==="auth"){ $("loginBox").hidden=false; $("lgMsg").textContent=e.message==="Sin sesión"?"":e.message; renderPwState(); } else toast("No se pudo leer POWER: "+e.message); }
 }
 function aplicarProyecto(p){
@@ -877,7 +915,7 @@ const val=(v,t)=>String(v??"").trim()?esc(v):ph(t);
 const hdr=(r1,r2)=>`<div class="hd"><img src="${LOGO_SRC}" alt="ING Estructural"><div class="r">${r1}<br><span>${r2}</span></div></div>`;
 const vigencia=()=>`${S.validez} ${S.validezU||"días"}`;
 const numRev=()=>[S.numero,S.rev?"Rev. "+S.rev:""].filter(Boolean).join(" · ");
-const pie=()=>`<div class="ft"><div><span>ING ESTRUCTURAL — Proyectos Civiles e Industriales</span><span>${esc(numRev())}</span></div></div>`;
+const pie=()=>`<div class="ft"><div><span>${esc(ING_NORMA.empresa)}</span><span>${esc(numRev())}</span></div><p class="dir">${esc(ING_NORMA.direccion)}</p></div>`;
 // firma escaneada (opcional): imagen guardada en la cuenta POWER (cotizador_config/firma), nunca en el código
 const ISO_HTML=`<img class="iso" src="${ISO_SRC}" alt="">`;
 const firmaOn=()=>!!(S.firmar===true&&FIRMA_IMG&&FIRMA_IMG.png);
@@ -1020,7 +1058,7 @@ function portadaFormal(){ const M=modelo();
     <tr><td class="k"><b>Plazo de ejecución</b></td><td>${plazoTxt()?esc(plazoTxt()):ph("plazo de ejecución")}</td></tr>
     <tr><td class="k"><b>Valor de la cotización</b></td><td>${valorTxt(M)?esc(valorTxt(M)):ph("ítems del cuadro")}</td></tr>
     <tr><td class="k"><b>Validez de la oferta</b></td><td>${S.validez?esc(vigencia()):ph("validez")}</td></tr>
-    <tr><td class="k"><b>Preparado por</b></td><td>J. Germán Aguilera Hafner, Ingeniero Civil</td></tr>
+    <tr><td class="k"><b>Preparado por</b></td><td>J. GERMÁN AGUILERA HAFNER, Ingeniero Civil</td></tr>
     <tr><td class="k"><b>Contacto oficina</b></td><td>ingestructural@ingestructural.cl</td></tr>
    </tbody></table>${firma()}`;
 }
@@ -1386,6 +1424,8 @@ async function guardarAuto(forzar){
   const prev=(PW.data.cotizaciones||[]).find(c=>c.id===S.id); if(!forzar&&prev&&cotSinMeta(prev)===cotSinMeta(S)){ if(S.guardado) $("guardMsg").textContent=`Guardada ${new Date(S.guardado).toLocaleString("es-CL")}`; return true; }
   autoBusy=true;
   try{ const data={...S, netoUF:Math.round(totales().neto*100)/100, guardado:new Date().toISOString()}; delete data.id; await PW.put("cotizaciones",S.id,data); S.guardado=data.guardado; LS.set(KEY,S); renderGuardadas();
+    if(S.estado!=="Borrador"&&(!prev||prev.estado!==S.estado)) syncProyecto({...data,id:S.id});
+    else if(S.proyId) montosCero([S.proyId]);
     $("guardMsg").textContent=`Guardada automáticamente en POWER · ${new Date(S.guardado).toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit"})}`; return true; }
   catch(e){ $("guardMsg").textContent="No se pudo guardar en POWER: "+e.message+" (se reintenta con el próximo cambio)"; if(e.code==="auth") $("loginBox").hidden=false; return false; }
   finally{ autoBusy=false; if(autoPend){ autoPend=false; setTimeout(()=>guardarAuto(false),300); } } }
@@ -1394,7 +1434,47 @@ document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==
 window.addEventListener("pagehide",()=>{ if(autoT) guardarAuto(false); });
 // al emitir (PDF, Word o correo): guarda la cotización y archiva el PDF en el registro
 async function emitida(blob){ if(DEMO||!PW.logged) return; if(S.estado==="Borrador"){ S.estado="Emitida"; $("estado").value="Emitida"; LS.set(KEY,S); }
-  if(await guardarAuto(true)) await archivarPdf(S.guardado,blob); }
+  if(await guardarAuto(true)){ await archivarPdf(S.guardado,blob); syncProyecto({...S,netoUF:Math.round(totales().neto*100)/100}); } }
+/* POWER sigue a la cotización (pedido del usuario 2026-12-16): al emitir (Guardar PDF) y al cambiar el estado, el proyecto ligado
+   toma de la cotización vigente el nombre, el contacto y el monto. El estado y las fechas del proyecto los controla siempre POWER
+   (regla del usuario 2026-12-16: «quien controla todo siempre es el Power»). Los borradores no tocan POWER salvo para completar un monto 0. */
+const SYNC_T={};
+function syncProyecto(c){ if(DEMO||!PW.logged||!c||!c.proyId) return; clearTimeout(SYNC_T[c.id]); SYNC_T[c.id]=setTimeout(()=>syncProyectoYa(c),1200); }
+const UPc=v=>String(v||"").trim().replace(/\s+/g," ").toLocaleUpperCase("es-CL");
+const TITLEc=v=>String(v||"").trim().toLocaleLowerCase("es-CL").replace(/(^|[\s\-\/(.])(\p{L})/gu,(m,a,b)=>a+b.toLocaleUpperCase("es-CL"));
+/* Proyecto con monto 0 en POWER (pedido 2026-12-16): se le guarda el monto de su cotización vigente, con la misma regla que POWER usaba
+   solo en pantalla (aplicarCotizaciones): la Aceptada; si no hay, la guardada más reciente con monto; factura con IVA, boleta en bruto.
+   Corre al cargar POWER (todos los proyectos) y al guardar una cotización ligada (incluso borrador). Nunca reemplaza un monto distinto de 0. */
+const netoCot=c=>{ const g=num(c.netoUF); if(g>0) return g; return (c.items||[]).reduce((a,it)=>{ const n=String(it.n||"").trim(); if(!n||/^#/.test(n)) return a; const f=num(it.uf); return a+(f>0?f:num(it.hi)*num(c.tIng)+num(it.hp)*num(c.tProy)); },0); };
+const cotsDeProy=p=>{ const cs=[p.codigo,...(p.historial||[]).map(h=>h&&h.codigo)].filter(Boolean); return (PW.data.cotizaciones||[]).filter(c=>c.proyId===p.id||(c.numero&&cs.includes(c.numero))); };
+const cotVigenteDe=p=>cotsDeProy(p).sort((a,b)=>(b.estado==="Aceptada")-(a.estado==="Aceptada")||((netoCot(b)>0)-(netoCot(a)>0))||String(b.guardado||"").localeCompare(String(a.guardado||"")))[0]||null;
+const totalPower=(c,doc)=>Math.round((doc==="B"?netoCot(c):netoCot(c)*(1+(num(c.iva)||19)/100))*100)/100;
+let montosBusy=false;
+async function montosCero(ids){ if(DEMO||!PW.logged||montosBusy) return; montosBusy=true; const hechos=[];
+  try{ const P=(PW.data.proyectos||[]).filter(p=>(!ids||ids.includes(p.id))&&!(num(p.montoUF)>0)&&p.estado!=="Cancelado");
+    for(const p0 of P){ const c=cotVigenteDe(p0); if(!c) continue;
+      const p=await PW.getDoc("proyectos",p0.id); if(!p||num(p.montoUF)>0) continue;   // relee: si en POWER ya tiene monto, no se toca
+      const {id,...old}=p, doc=old.documento==="B"||old.documento==="F"?old.documento:(c.documento==="B"?"B":"F"), tot=totalPower(c,doc); if(!(tot>0)) continue;
+      await PW.put("proyectos",id,{...old,montoUF:tot,documento:doc}); hechos.push((old.codigo||"")+" "+f2(tot)+" UF"); } }
+  catch(x){ toast("No se pudo completar el monto de proyectos en POWER: "+x.message); }
+  finally{ montosBusy=false; }
+  if(hechos.length) toast(hechos.length===1?"POWER: monto del proyecto "+hechos[0]+" tomado de su cotización":"POWER: "+hechos.length+" proyectos con monto 0 tomaron el monto de su cotización"); }
+async function syncProyectoYa(c){
+  // cotización vigente del proyecto: si otra cotización del mismo proyecto está Aceptada, esa manda (mismo criterio que POWER)
+  const otras=(PW.data.cotizaciones||[]).filter(x=>x.proyId===c.proyId&&x.id!==c.id);
+  if(c.estado!=="Aceptada"&&otras.some(x=>x.estado==="Aceptada")) return;
+  let p; try{ p=await PW.getDoc("proyectos",c.proyId); }catch(x){ toast("No se pudo actualizar el proyecto en POWER: "+x.message); return; }
+  if(!p) return;
+  const {id,...old}=p, upd={}, cambios=[];
+  const nom=UPc(c.proyecto); if(nom&&nom!==old.proyecto&&!(PW.data.proyectos||[]).some(x=>x.id!==id&&UPc(x.proyecto)===nom)){ upd.proyecto=nom; upd.descripcion=""; cambios.push("nombre"); }
+  const con=TITLEc(c.contacto); if(con&&con!==old.contacto){ upd.contacto=con; cambios.push("contacto"); }
+  const neto=num(c.netoUF), doc=old.documento==="B"||old.documento==="F"?old.documento:(c.documento==="B"?"B":"F");
+  const tot=Math.round((doc==="B"?neto:neto*(1+(num(c.iva)||19)/100))*100)/100;
+  if(tot>0&&Math.abs(tot-num(old.montoUF))>=0.005){ upd.montoUF=tot; cambios.push("monto "+f2(tot)+" UF"); }
+  if(!cambios.length) return;
+  try{ await PW.put("proyectos",id,{...old,...upd}); toast("POWER actualizado ("+(old.codigo||"proyecto")+"): "+cambios.join(", ")); }
+  catch(x){ toast("No se pudo actualizar el proyecto en POWER: "+x.message); }
+}
 /* ---------------- Registro de PDF (se archiva al guardar en POWER) ---------------- */
 let REG=null;
 const blobB64=b=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]);r.onerror=()=>ko(r.error);r.readAsDataURL(b);});
@@ -1428,6 +1508,7 @@ async function pdfRegistro(id,modo){
 }
 /* ---------------- Vistas: Inicio / Cotizaciones por cliente / Editor (2026-11-25) ---------------- */
 function ir(v){ if(document.body.dataset.view==="editor"&&v!=="editor"&&autoT) guardarAuto(false);
+  if(v==="clientes"&&document.body.dataset.view!=="clientes") ORDCLI=null;
   document.body.dataset.view=v; if(v==="editor") renderDoc(); else renderGuardadas(); window.scrollTo(0,0); }
 function pedirLogin(){ ir("inicio"); $("loginBox").hidden=false; $("loginBox").scrollIntoView({block:"start",behavior:"smooth"}); $("lgMail").focus(); toast("Inicie sesión en POWER"); }
 const conDatos=()=>S.items.some(it=>String(it.n||"").trim()||num(it.hi)||num(it.hp))||!!String(S.mandante||"").trim()||!!(S.cm&&Object.values(S.cm.L||{}).some(L=>L.length));
@@ -1477,19 +1558,40 @@ function entradas(){
 }
 const entLabel=e=>[e.num,e.rev?"Rev. "+e.rev:"",e.cliN,e.proy].filter(Boolean).join(" · ");
 const normQ=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
-let SELCLI=null, SELCOT=null, borrarPend=null, revPend=null;
+let ORDCLI=null, SELCLI=null, SELCOT=null, borrarPend=null, revPend=null;
 // la ficha (con Modificar) queda bajo las listas: al elegir una cotización se lleva a la vista (2026-11-27, no se veía en pantallas bajas)
 // espera el tiempo de un doble clic para no mover la lista bajo el cursor entre los dos clics
-let verFichaT=null; const verFicha=sel=>{ clearTimeout(verFichaT); verFichaT=setTimeout(()=>{ const el=$("ficha").querySelector(sel||".ficha"); if(el) el.scrollIntoView({block:sel?"center":"nearest",behavior:"smooth"}); },sel?0:450); };
+let verFichaT=null; const verFicha=sel=>{ clearTimeout(verFichaT); verFichaT=setTimeout(()=>{ const el=$("ficha").querySelector(sel||".ficha"); if(el) el.scrollIntoView({block:"nearest",behavior:"smooth"}); },sel?0:220); };
 const estChip=x=>`<em class="est est-${x==="solo PDF"?"pdf":x==="Sin cotizar"?"sin":esc(x)}">${esc(x)}</em>`;
 const AVC=["#1a5fb4","#2f7a4a","#9a5b00","#7a5cc0","#c0392b","#1f3864","#0e7c86"];
 const avatar=(k,n)=>{ let h=0; for(const ch of k) h=(h*31+ch.charCodeAt(0))>>>0; const ini=String(n).replace(/[^A-Za-zÁÉÍÓÚÑ0-9 ]/gi,"").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"?"; return `<span class="av" style="background:${AVC[h%AVC.length]}">${esc(ini)}</span>`; };
 const liCot=(e,on)=>`<button type="button" class="li${on?" on":""}" data-cot="${esc(e.id)}" data-cli="${esc(e.cli)}"><span class="t">${esc(entLabel(e))}</span>${estChip(e.estado)}</button>`;
+const EST_C=[["Sin cotizar","#c9a15a","sin cotizar","sin cotizar"],["Borrador","var(--muted)","borrador","borradores"],["Emitida","var(--accent)","emitida","emitidas"],["Aceptada","var(--ok)","aceptada","aceptadas"],["Rechazada","var(--warn)","rechazada","rechazadas"],["solo PDF","#7a5cc0","solo PDF","solo PDF"]];
+const fCorta=e=>{ const f=e.k==="p"?e.fecha:(e.guardado||e.fecha); return /^\d{4}-\d{2}-\d{2}/.test(f||"")?f.slice(8,10)+"-"+f.slice(5,7):fechaTxt(f); };
+const ultF=e=>String(e.guardado||e.fecha||"");
+// Inicio (propuesta C elegida 2026-12-16): tarjetas por cliente con barra de estados y pendientes al lado
 function renderInicio(){
   const sinPw=!PW.logged&&!DEMO; $("loginBox").hidden=!sinPw&&$("loginBox").hidden;
   $("seguirBox").hidden=!conDatos(); $("seguir").innerHTML=`<small>SEGUIR DONDE QUEDÓ</small><span>${esc([TIPO_N[S.tipo],numRev(),S.mandante,S.proyecto].filter(Boolean).join(" · ")||"Borrador sin proyecto")}</span>`;
-  const q=normQ($("buscaIni").value.trim()), E=entradas(), F=q?E.filter(e=>normQ(entLabel(e)+" "+e.estado).includes(q)).slice(0,12):E.filter(e=>e.k!=="p").slice(0,6);
-  $("iniLista").innerHTML=F.length?(q?"":'<div class="vacio">Últimas guardadas</div>')+F.map(e=>liCot(e,false)).join(""):`<div class="vacio">${sinPw?"Conecte POWER para ver sus cotizaciones":q?"Sin resultados":"Aún no hay cotizaciones guardadas"}</div>`;
+  const q=normQ($("buscaIni").value.trim()), E=entradas().filter(e=>EST_C.some(x=>x[0]===e.estado)), G=new Map();
+  E.forEach(e=>{ if(!G.has(e.cli)) G.set(e.cli,{k:e.cli,n:e.cliN,L:[],f:""}); const g=G.get(e.cli); g.L.push(e); if(ultF(e)>g.f) g.f=ultF(e); });
+  const Fq=q?E.filter(e=>normQ(entLabel(e)+" "+e.estado).includes(q)):[];
+  let Gs=[...G.values()].sort((a,b)=>b.f.localeCompare(a.f));
+  if(q){ const cq=new Set(Fq.map(e=>e.cli)); Gs=Gs.filter(g=>cq.has(g.k)); }
+  $("irClientes").textContent=G.size?`Ver todos (${G.size}) →`:"Cotizaciones por cliente →";
+  $("iniLista").hidden=!q; $("iniLista").innerHTML=q?(Fq.length?Fq.slice(0,8).map(e=>liCot(e,false)).join("")+(Fq.length>8?`<div class="mas">y ${Fq.length-8} más</div>`:""):'<div class="vacio">Sin resultados</div>'):"";
+  // 2026-12-16: todos los clientes, en tarjetas compactas (pedido del usuario); el detalle de cada estado va en el globo (title)
+  $("iniCards").innerHTML=Gs.length?Gs.map(g=>{ const n=EST_C.map(x=>[x,g.L.filter(e=>e.estado===x[0]).length]).filter(z=>z[1]), cot=g.L.filter(e=>e.k!=="p").length, sin=g.L.length-cot;
+    const u=g.L.filter(e=>e.k!=="p").sort((a,b)=>ultF(b).localeCompare(ultF(a)))[0];
+    return `<button type="button" class="cc" data-selcli="${esc(g.k)}" title="${esc(g.n+": "+n.map(([x,c])=>c+" "+(c===1?x[2]:x[3])).join(" · ")+(u?" · última: "+u.num+(u.rev?" Rev. "+u.rev:"")+" "+fCorta(u):""))}"><span class="cct">${avatar(g.k,g.n)}<span><b>${esc(g.n)}</b><small>${cot} cot.${sin?` · <span class="sinc">${sin} sin cotizar</span>`:""}${u?" · "+esc(fCorta(u)):""}</small></span></span>
+     <span class="cbar">${n.map(([x,c])=>`<i style="width:${(100*c/g.L.length).toFixed(1)}%;background:${x[1]}"></i>`).join("")}</span></button>`; }).join("")
+    :`<div class="lst"><div class="vacio">${sinPw?"Conecte POWER para ver sus clientes":q?"Ningún cliente coincide":"Aún no hay cotizaciones guardadas"}</div></div>`;
+  // pendientes: proyectos sin cotizar y borradores (sin PDF emitido); lo más reciente arriba.
+  // 2026-12-16: las emitidas ya no van aquí; aceptar o rechazar se controla en POWER, no en el Cotizador (regla del usuario)
+  const P=E.filter(e=>["Sin cotizar","Borrador"].includes(e.estado)).sort((a,b)=>ultF(b).localeCompare(ultF(a))), M=8;
+  const qu={"Sin cotizar":"ingreso","Borrador":"guardada","Emitida":"emitida"};
+  $("iniPend").innerHTML=P.length?P.slice(0,M).map(e=>`<button type="button" class="li" data-cot="${esc(e.id)}" data-cli="${esc(e.cli)}"><span class="t">${esc(e.proy||"(sin nombre)")}<small>${esc([e.num+(e.rev?" Rev. "+e.rev:""),e.cliN,qu[e.estado]+" "+fCorta(e)].filter(Boolean).join(" · "))}</small></span>${estChip(e.estado)}</button>`).join("")+(P.length>M?`<button type="button" class="li" data-irtodo="1" style="color:var(--accent);font-weight:600">y ${P.length-M} más en Cotizaciones por cliente →</button>`:"")
+    :`<div class="vacio">${sinPw?"Conecte POWER para ver sus pendientes":"Nada pendiente"}</div>`;
 }
 function renderClientes(){
   const E=entradas(), G=new Map();
@@ -1497,10 +1599,12 @@ function renderClientes(){
   const q=normQ($("buscaCli").value.trim()), Gs=[...G.values()].filter(g=>!q||normQ(g.n).includes(q)).sort((a,b)=>a.n.localeCompare(b.n,"es"));
   if(!SELCLI||!G.has(SELCLI)) SELCLI=Gs[0]?Gs[0].k:null;
   $("lstCli").innerHTML=Gs.length?Gs.map(g=>`<button type="button" class="li${g.k===SELCLI?" on":""}" data-selcli="${esc(g.k)}"><span class="cl">${avatar(g.k,g.n)}<span class="t">${esc(g.n)}</span></span><em>${g.L.length}</em></button>`).join(""):`<div class="vacio">${PW.logged?"Sin clientes":"Conecte POWER para ver sus cotizaciones"}</div>`;
-  const g=G.get(SELCLI), L=g?g.L:[];
+  const g=G.get(SELCLI), L=g?g.L.slice():[];
+  if(!ORDCLI) ORDCLI=new Map(E.map((e,i)=>[e.id,i])); L.sort((a,b)=>(ORDCLI.has(a.id)?ORDCLI.get(a.id):-1)-(ORDCLI.has(b.id)?ORDCLI.get(b.id):-1));
   $("titCots").textContent=g?"Cotizaciones de "+g.n:"Cotizaciones";
-  if(!L.some(e=>e.id===SELCOT)) SELCOT=L[0]?L[0].id:null;
-  $("lstCot").innerHTML=L.length?L.map(e=>`<button type="button" class="li${e.id===SELCOT?" on":""}" data-cot="${esc(e.id)}" data-cli="${esc(e.cli)}"><span class="t">${esc([e.num,e.rev?"Rev. "+e.rev:"",e.proy].filter(Boolean).join(" · "))}</span>${estChip(e.estado)}</button>`).join(""):'<div class="vacio">Elija un cliente</div>';
+  if(!L.some(e=>e.id===SELCOT)) SELCOT=null;
+  const F=$("ficha"); F.remove(); $("lstCot").innerHTML=L.length?L.map(e=>`<button type="button" class="li${e.id===SELCOT?" on":""}" data-cot="${esc(e.id)}" data-cli="${esc(e.cli)}"><span class="t">${esc([e.num,e.rev?"Rev. "+e.rev:"",e.proy].filter(Boolean).join(" · "))}</span>${estChip(e.estado)}</button>`).join(""):'<div class="vacio">Elija un cliente</div>';
+  const on=$("lstCot").querySelector(".li.on"); (on||$("vClientes").querySelector(".cli3")).appendChild(F); if(on) on.after(F);
   const nOc=(PW.data.proyectos||[]).filter(p=>ocultos().includes(p.id)&&cliK(p.mandante)===SELCLI).length;
   $("ocuTog").innerHTML=nOc?` · ${nOc} proyecto${nOc===1?"":"s"} oculto${nOc===1?"":"s"}: <button type="button" class="btn x" data-vocu="1" style="color:var(--accent)">${VER_OCULTOS?"ocultar":"mostrar"}</button>`:"";
   renderFicha(L.find(e=>e.id===SELCOT));
@@ -1588,7 +1692,7 @@ function accionFicha(a){
 }
 async function cambiarEstado(v){
   const e=entradas().find(x=>x.id===SELCOT); if(!e||e.k!=="c") return; const {id,...data}=e.c; data.estado=v;
-  try{ await PW.put("cotizaciones",id,data); if(S.id===id){ S.estado=v; $("estado").value=v; LS.set(KEY,S); } renderClientes(); toast("Estado actualizado: "+v); }
+  try{ await PW.put("cotizaciones",id,data); if(S.id===id){ S.estado=v; $("estado").value=v; LS.set(KEY,S); } renderClientes(); toast("Estado actualizado: "+v); if(v!=="Borrador") syncProyecto({...data,id}); }
   catch(x){ toast("No se pudo cambiar el estado: "+x.message); } }
 // Enlace desde POWER: cotizador-ing.netlify.app/#abrir=<id>
 // y #archivo=<id> (2026-12-15): «Pasar al Cotizador» de una cotización que está solo en Archivo ING (PDF) → abrirArchivada
@@ -1678,7 +1782,7 @@ function ponerCapaTexto(pdf,capa){
       capa.forEach((L,i)=>{ if(i>=N) return; pdf.setPage(i+1); pdf.setFont("helvetica","normal");
         L.forEach(l=>{ pdf.setFontSize(Math.max(4,l.h*72*0.78)); pdf.text(l.t,l.x,l.y+l.h*0.8,{renderingMode:"invisible"}); }); }); }
     const {cat,lay,guardado,...dat}=S;
-    pdf.setProperties({title:nombreArchivo("pdf").replace(/\.pdf$/,""),subject:"Cotización ING Estructural",creator:"Cotizador ING",keywords:"cotizador-ing:"+encodeURIComponent(JSON.stringify(dat))}); }
+    pdf.setProperties({title:nombreArchivo("pdf").replace(/\.pdf$/,""),subject:"Cotización ING Estructural",author:ING_NORMA.autor,creator:"Cotizador ING",keywords:"cotizador-ing:"+encodeURIComponent(JSON.stringify(dat))}); }
   catch(e){ console.warn("capa de texto",e); } }
 /* Guardar PDF (pedido del usuario 2026-11-25): toda emisión lleva revisión (la primera queda Rev. A).
    Si la cotización ya tiene un PDF emitido, pregunta: misma revisión (reemplaza el archivado de esa revisión) o la siguiente. */
@@ -1999,12 +2103,13 @@ $("seguir").addEventListener("click",()=>ir("editor"));
 $("buscaIni").addEventListener("input",renderInicio);
 $("buscaCli").addEventListener("input",renderClientes);
 $("vInicio").addEventListener("click",e=>{ const t=e.target.closest("[data-nt]"); if(t) return nuevaDe(t.dataset.nt,t.dataset.cli);
-  const c=e.target.closest("[data-cot]"); if(c){ SELCLI=c.dataset.cli; SELCOT=c.dataset.cot; revPend=null; ir("clientes"); verFicha(); } });
+  const c=e.target.closest("[data-cot]"); if(c){ SELCLI=c.dataset.cli; SELCOT=c.dataset.cot; revPend=null; ir("clientes"); verFicha(); return; }
+  const k=e.target.closest("[data-selcli]"); if(k){ SELCLI=k.dataset.selcli; SELCOT=null; revPend=null; ir("clientes"); return; }
+  if(e.target.closest("[data-irtodo]")) ir("clientes"); });
 $("vClientes").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; const d=b.dataset;
   if(d.selcli!==undefined){ SELCLI=d.selcli; SELCOT=null; revPend=null; renderClientes(); }
-  else if(d.cot!==undefined){ if(e.detail>=2&&d.cot===SELCOT){ clearTimeout(verFichaT); accionFicha("mod"); return; }   // doble clic = Modificar (la lista se redibuja con el 1er clic, por eso no sirve dblclick)
-    const F=$("ficha"); F.style.minHeight=F.offsetHeight+"px"; setTimeout(()=>{ F.style.minHeight=""; },600);   // que la página no se acorte entre los dos clics
-    SELCOT=d.cot; revPend=null; renderClientes(); verFicha(); }
+  else if(d.cot!==undefined){ // 2026-12-16: un clic abre la ficha en su lugar, otro clic la cierra; editar solo con Modificar
+    SELCOT=d.cot===SELCOT?null:d.cot; revPend=null; renderClientes(); if(SELCOT) verFicha(); }
   else if(d.vocu){ VER_OCULTOS=!VER_OCULTOS; renderClientes(); }
   else if(d.fa) accionFicha(d.fa);
   else if(d.cz){ const e=entradas().find(x=>x.id===SELCOT); if(e&&e.k==="p"){ const p=e.p; if(nuevaDe(d.cz,d.cli)!==false){ aplicarProyecto(p); toast("Cotización ligada a "+(p.codigo||"")+" · "+(p.proyecto||"")+"; se guarda sola en POWER"); } } }
