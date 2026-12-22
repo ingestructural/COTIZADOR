@@ -8,4 +8,4 @@ Aplicación web para cotizaciones de servicios de ingeniería: **rápida**, **fo
 - Salida en PDF (`html2pdf.bundle.min.js`): Guardar PDF guarda en la carpeta elegida y archiva una copia en POWER (`cotizaciones_pdf`).
 - Los borradores se guardan en el navegador.
 
-Sitio estático sin compilación: `index.html` en la raíz. Cada cambio en `main` se publica en Netlify una vez conectado el repositorio.
+Sitio estático sin compilación: `index.html` en la raíz. Cada cambio en `main` se publica en GitHub Pages: https://ingestructural.github.io/COTIZADOR/

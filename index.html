@@ -1699,7 +1699,7 @@ async function cambiarEstado(v){
   const e=entradas().find(x=>x.id===SELCOT); if(!e||e.k!=="c") return; const {id,...data}=e.c; data.estado=v;
   try{ await PW.put("cotizaciones",id,data); if(S.id===id){ S.estado=v; $("estado").value=v; LS.set(KEY,S); } renderClientes(); toast("Estado actualizado: "+v); if(v!=="Borrador") syncProyecto({...data,id}); }
   catch(x){ toast("No se pudo cambiar el estado: "+x.message); } }
-// Enlace desde POWER: cotizador-ing.netlify.app/#abrir=<id>
+// Enlace desde POWER: ingestructural.github.io/COTIZADOR/#abrir=<id>
 // y #archivo=<id> (2026-12-15): «Pasar al Cotizador» de una cotización que está solo en Archivo ING (PDF) → abrirArchivada
 async function abrirDesdeEnlace(){
   const a=location.hash.match(/^#archivo=(.+)$/);
