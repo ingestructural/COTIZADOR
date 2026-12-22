@@ -297,6 +297,9 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
 </style>
 </head>
 <body data-view="inicio">
+<!-- franja solo en el sitio antiguo (Netlify): el Cotizador vigente está en GitHub Pages (pedido 2026-12-22) -->
+<div id="franjaAnt" hidden style="position:sticky;top:0;z-index:20;background:#B3141B;color:#fff;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;font-weight:700;font-size:1.05rem;text-align:center">VERSIÓN ANTIGUA — no la use más. <a href="https://ingestructural.github.io/COTIZADOR/" target="_blank" rel="noopener" style="display:inline-block;margin-left:10px;background:#fff;color:#B3141B;padding:6px 14px;border-radius:6px;text-decoration:none">Ir al Cotizador nuevo</a></div>
+<script>if(/(^|\.)netlify\.app$/.test(location.hostname)){document.getElementById("franjaAnt").hidden=false;document.title="ANTIGUO · Cotizador ING";}</script>
 
 <div class="top">
   <div><h1 id="hHome" role="button" tabindex="0" title="Ir a Inicio"><img src="cot-192.png?v=2" alt="" width="48" height="48">Cotizador ING Estructural</h1><div class="sub v-ed" id="tdesc"></div></div>
@@ -571,12 +574,12 @@ function nueva(tipo){return {
  validez:30, validezU:"días", antecedentes:TPL.antecedentes, incluye:"", noIncluye:TPL.noIncluye.join("\n"), ex2:[],
  valorUF:"", iva:19, documento:"F", conCLP:"no", cm:null, lay:{}, firmar:false, pagos:[], plazoTxt:"", otras:TPL.otras.join("\n"), ex5:[], obs:"", revisar:[]
 };}
-function ejemplo(){const s=nueva("rapida");Object.assign(s,{proyId:"ej1",mandante:EJEMPLOS[0].mandante,proyecto:EJEMPLOS[0].proyecto,contacto:EJEMPLOS[0].contacto,plazo:3,
+function ejemplo(){const s=nueva("rapida");Object.assign(s,{proyId:"",mandante:EJEMPLOS[0].mandante,proyecto:EJEMPLOS[0].proyecto,contacto:EJEMPLOS[0].contacto,plazo:3,
  items:[{n:"Modelación 3D",hi:3,hp:2},{n:"Verificación Estructural",hi:5,hp:0},{n:"Elaboración memoria de cálculo",hi:3,hp:1}]});return s;}
 
 const LS = { get:k=>{try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}}, set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}} };
 const KEY="cot_ing_borrador_v2";
-let S = LS.get(KEY); if(!S||!S.items) S = ejemplo();
+let S = LS.get(KEY); if(!S||!S.items) S = ejemplo(); if(S.proyId==="ej1"&&!S.guardado) S.proyId="";   // el ejemplo no se guarda solo en POWER
 if(catalogoLocal()) aplicarCatalogo(catalogoLocal()); S.documento = S.documento||"F"; S.conCLP = S.conCLP||"no"; S.plazoU = S.plazoU||"días"; S.validezU = S.validezU||"días"; if(!S._v30){ if(S.validez===""||S.validez==null) S.validez=30; S._v30=true; } S.id = S.id||uid(); S.estado = S.estado||"Borrador"; S.rev = S.rev??""; S.ex2 = S.ex2||[]; S.ex5 = S.ex5||[]; S.pagos = S.pagos||[];
 const save=()=>{ LS.set(KEY,S); autoGuardar(); };   // copia local siempre; en POWER, guardado automático unos segundos después
 const $=id=>document.getElementById(id);
