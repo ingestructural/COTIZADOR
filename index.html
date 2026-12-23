@@ -248,6 +248,10 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
 .mailbox .chips button .x{margin-left:6px;color:#8a94a3}
 .pdfpages{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:12px;padding:8px 0}
 .pdfpages canvas{background:#fff;box-shadow:0 1px 8px rgba(0,0,0,.35);max-width:100%;height:auto}
+.carp{font:inherit;font-size:.85rem;border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:14px;padding:3px 10px;cursor:pointer;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.carp.nueva{background:#fff1c9;border-color:#d9a000;color:#6b4a00;font-weight:600}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .carp.nueva{background:#4a3a10;border-color:#e3a54a;color:#ffe3a6}}
+:root[data-theme="dark"] .carp.nueva{background:#4a3a10;border-color:#e3a54a;color:#ffe3a6}
 .savefail{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:min(560px,calc(100vw - 32px));background:var(--panel);color:var(--fg);border:2px solid var(--warn);padding:12px 14px;border-radius:8px;font-size:.92rem;z-index:21;box-shadow:0 4px 18px rgba(0,0,0,.25)}
 .savefail p{margin:0 0 10px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:6px;font-size:.9rem;z-index:20}
@@ -539,7 +543,7 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
 
 <div class="pv">
   <div class="pvbar"><span>Vista de la cotización · tamaño carta · pase el mouse sobre un bloque para ajustar la hoja <button type="button" class="btn x" id="layReset" hidden title="Vuelve a la distribución automática de hojas">Restablecer diseño</button></span>
-    <span class="row"><button type="button" class="btn" id="btnGuardar" title="Guarda la cotización ahora (sin emitir PDF) para seguir después">Guardar</button><button type="button" class="btn" id="verPdf">Ver PDF</button><button type="button" class="btn pri" id="expPdf" title="Guarda el PDF en la carpeta que elija y archiva una copia en los PDF emitidos de ING">Guardar PDF</button><button type="button" class="btn" id="btnFirmar" aria-pressed="false" title="Pone o quita su firma sobre el nombre · Alt+clic: cambiar el archivo de la firma">Firmar</button><button type="button" class="btn pri" id="btnMail" hidden>Enviar por correo</button></span></div>
+    <span class="row"><button type="button" class="btn" id="btnGuardar" title="Guarda la cotización ahora (sin emitir PDF) para seguir después">Guardar</button><button type="button" class="btn" id="verPdf">Ver PDF</button><button type="button" class="carp" id="carpChip" hidden></button><button type="button" class="btn pri" id="expPdf" title="Guarda el PDF en la carpeta que elija y archiva una copia en los PDF emitidos de ING">Guardar PDF</button><button type="button" class="btn" id="btnFirmar" aria-pressed="false" title="Pone o quita su firma sobre el nombre · Alt+clic: cambiar el archivo de la firma">Firmar</button><button type="button" class="btn pri" id="btnMail" hidden>Enviar por correo</button></span></div>
   <div class="paperwrap" style="position:relative"><div id="doc"></div>
     <div class="laybar" id="laybar"><button type="button" data-lay="brk" title="Este bloque y lo que sigue pasan a la hoja siguiente">⤓ A hoja siguiente</button><button type="button" data-lay="mas" title="Más espacio antes del bloque">＋ espacio</button><button type="button" data-lay="menos" title="Menos espacio antes del bloque">− espacio</button></div></div>
 </div>
@@ -552,6 +556,11 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
   <b id="revTit" style="font-size:1.15rem">¿Cómo guardar este PDF?</b>
   <div class="hint" id="revTxt" style="font-size:.95rem"></div>
   <div class="row"><button type="button" class="btn" id="revMisma"></button><button type="button" class="btn pri" id="revNueva"></button><span style="flex:1"></span><button type="button" class="btn x" id="revX">Cancelar</button></div>
+</div></div>
+<div class="mailbox" id="carpBox" hidden><div class="mb" role="dialog" aria-labelledby="carpTit" style="width:min(560px,100%)">
+  <b id="carpTit" style="font-size:1.15rem">Carpeta del proyecto</b>
+  <div class="hint" id="carpTxt" style="font-size:.95rem"></div>
+  <div class="row"><button type="button" class="btn pri" id="carpSi"></button><button type="button" class="btn" id="carpBase">Elegir otra carpeta 00_Proyectos ING…</button><span style="flex:1"></span><button type="button" class="btn x" id="carpX">Cancelar</button></div>
 </div></div>
 <div class="mailbox" id="impBox" hidden><div class="mb" role="dialog" aria-labelledby="impTit" style="width:min(720px,100%)">
   <b id="impTit" style="font-size:1.15rem"></b>
@@ -571,7 +580,7 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
   <div class="row"><button type="button" class="btn pri" id="mailGo">Abrir en Outlook</button><button type="button" class="btn" id="mailShare" hidden>Compartir…</button><span style="flex:1"></span><button type="button" class="btn" id="mailClose">Cancelar</button></div>
 </div></div>
 <div class="catpop" id="catPop" hidden role="listbox" aria-label="Ítems del catálogo"></div>
-<div class="savefail" id="saveFail" hidden role="alertdialog" aria-live="assertive"><p id="saveFailTxt"></p><div class="row"><button type="button" class="btn pri" id="saveFailDl">Descargar a «Descargas»</button><button type="button" class="btn" id="saveFailReint">Elegir otra carpeta…</button><button type="button" class="btn" id="saveFailX">Cerrar</button></div></div>
+<div class="savefail" id="saveFail" hidden role="alertdialog" aria-live="assertive"><p id="saveFailTxt"></p><div class="row"><button type="button" class="btn pri" id="saveFailDl">Descargar a «Descargas»</button><button type="button" class="btn" id="saveFailCarp" hidden>Guardar directo en la carpeta del proyecto</button><button type="button" class="btn" id="saveFailReint">Elegir otra carpeta…</button><button type="button" class="btn" id="saveFailX">Cerrar</button></div></div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -1186,7 +1195,7 @@ function paginar(H,bloques){
   nueva(); m.remove();
   return hojas.map(bs=>hoja(H,bs.map(h=>`<div class="blk">${h}</div>`).join(""))).join("");
 }
-function renderDoc(){ const M=modelo(); renderResVV(M); renderFact(); renderCond(); $("edNum").textContent=numRev()||"(sin N°)"; $("layReset").hidden=!(S.lay&&Object.keys(S.lay).length); if($("guardMsg")&&S.guardado) $("guardMsg").textContent=`Guardada ${new Date(S.guardado).toLocaleString("es-CL")}${PW.logged&&(S.proyId||S.numero)?" · guardando cambios…":" · cambios sin guardar"}`;
+function renderDoc(){ const M=modelo(); setTimeout(carpRender,0); renderResVV(M); renderFact(); renderCond(); $("edNum").textContent=numRev()||"(sin N°)"; $("layReset").hidden=!(S.lay&&Object.keys(S.lay).length); if($("guardMsg")&&S.guardado) $("guardMsg").textContent=`Guardada ${new Date(S.guardado).toLocaleString("es-CL")}${PW.logged&&(S.proyId||S.numero)?" · guardando cambios…":" · cambios sin guardar"}`;
   $("doc").className = S.tipo==="marco"?"marco":"";
   $("doc").innerHTML = S.tipo==="marco" ? paginar(HDR_MARCO(),bloquesMarco(M)) : S.tipo==="rapida" ? paginar(HDR_RAPIDA(),bloquesRapida(M)) : hoja(HDR_FORMAL(),portadaFormal())+paginar(HDR_FORMAL(),bloquesFormal(M)); }
 const cotLabel=c=>[c.numero||"(sin N°)", c.rev?"Rev. "+c.rev:"", c.mandante, c.proyecto, {rapida:"Express",formal:"Formal",flexible:"Flexible",marco:"Contrato marco"}[c.tipo]||"", c.estado, fdate(c.fecha)].filter(Boolean).join(" · ");
@@ -1794,9 +1803,11 @@ function descargar(blob,nombre){const a=document.createElement("a");a.href=URL.c
 // 2026-12-01: el usuario eligió volver al «Guardar como» propio del navegador (igual que sus otras apps). Si una carpeta de Dropbox
 // cancela el guardado, noGuardado() avisa y ofrece descargar.
 const GUARDAR_DESCARGA=false;
-async function pedirArchivo(ext,desc,mime,nombre){
+async function pedirArchivo(ext,desc,mime,nombre,inicio){
   if(GUARDAR_DESCARGA||!window.showSaveFilePicker) return null;
   const op={suggestedName:nombre||nombreArchivo(ext),types:[{description:desc,accept:{[mime]:["."+ext]}}]};
+  // inicio = carpeta del proyecto (o su último PDF): el diálogo se abre ahí (pedido del usuario 2026-12-23)
+  if(inicio){ try{ return await showSaveFilePicker({...op,startIn:inicio}); }catch(e){ if(e.name==="AbortError") return false; console.warn("carpeta del proyecto:",e); } }
   try{ return await showSaveFilePicker({...op,id:"cotGuardar_"+ext,startIn:"documents"}); }
   catch(e){ if(e.name==="AbortError") return false;
     if(e.name==="TypeError"||e.name==="NotFoundError"){ try{ return await showSaveFilePicker(op); }catch(e2){ if(e2.name==="AbortError") return false; } }
@@ -1815,7 +1826,12 @@ function noGuardado(o){ SAVEFAIL=o; $("toast").hidden=true;
   $("saveFailTxt").textContent=o.error
     ? `No se pudo escribir «${o.nombre}» en la carpeta elegida (${o.error.message||o.error.name}). Puede descargarlo a la carpeta Descargas o elegir otra carpeta.`
     : `El archivo «${o.nombre}» no se guardó. Si cerró el diálogo, ignore este aviso. Si eligió una carpeta de Dropbox: Chrome y Edge 157 (actualización del 11-11-2026) cancelan el guardado en carpetas de Dropbox sin avisar. Descárguelo a «Descargas» y muévalo, o elija una carpeta fuera de Dropbox.`;
-  $("saveFailReint").hidden=!o.reintentar; $("saveFail").hidden=false; }
+  $("saveFailReint").hidden=!o.reintentar; $("saveFailCarp").hidden=!(o.ext==="pdf"&&CARP.ult&&!o.error); if(CARP.ult&&!o.error) $("saveFailCarp").textContent="Guardar directo en «"+CARP.ult.name+"»"; $("saveFail").hidden=false; }
+// si el diálogo de Windows se cancela solo en Dropbox, se escribe el PDF directo en la carpeta del proyecto (sin diálogo)
+async function saveFailCarpeta(){ const o=SAVEFAIL, d=CARP.ult; if(!o||!d) return; $("saveFailCarp").disabled=true;
+  try{ toast("Generando…"); const b=await o.blob(); const fh=await d.getFileHandle(o.nombre,{create:true});
+    $("saveFail").hidden=true; if(await escribirArchivo(fh,b,o.nombre)){ if(o.alEmitir) o.alEmitir(b); carpRender(); } }
+  catch(e){ toast("No se pudo guardar en la carpeta: "+(e.message||e.name)); } finally{ $("saveFailCarp").disabled=false; } }
 async function saveFailDescargar(){ const o=SAVEFAIL; if(!o) return; $("saveFailDl").disabled=true;
   try{ if(o.ext==="pdf"||o.ext==="docx") toast("Generando…"); const b=await o.blob(); descargar(b,o.nombre); $("saveFail").hidden=true; if(o.alEmitir) o.alEmitir(b); }
   catch(e){ toast("No se pudo generar: "+e.message); } finally{ $("saveFailDl").disabled=false; } }
@@ -1860,13 +1876,99 @@ function guardarPdfClick(){ if(DEMO) return toast("Descarga disponible en el sit
   $("revTxt").textContent=`Esta cotización ya tiene un PDF emitido. «Mismo nombre» reemplaza el PDF archivado de la Rev. ${S.rev} (queda uno solo); «Nueva revisión» lo guarda aparte y conserva la anterior.`;
   $("revBox").hidden=false; $("revNueva").focus(); }
 async function exportarPdf(){ if(DEMO) return toast("Descarga disponible en el sitio instalado");
-  const fh=await pedirArchivo("pdf","Documento PDF","application/pdf");
+  const ini=await carpetaInicio(); if(ini==="pausa") return;
+  const fh=await pedirArchivo("pdf","Documento PDF","application/pdf",null,ini);
   if(fh===false) return noGuardado({nombre:nombreArchivo("pdf"),ext:"pdf",blob:async()=>(await pdfWorker())[0].outputPdf("blob"),alEmitir:b=>emitida(b),reintentar:exportarPdf});
   $("expPdf").disabled=true; $("pdfDl").disabled=true; toast("Generando PDF…");
   try{ const [w]=await pdfWorker();
     const blob=await w.outputPdf("blob");
-    if(fh){ if(await escribirArchivo(fh,blob,nombreArchivo("pdf"))) emitida(blob); } else { descargar(blob,nombreArchivo("pdf")); emitida(blob); } }
+    if(fh){ if(await escribirArchivo(fh,blob,nombreArchivo("pdf"))){ emitida(blob); carpRender(); } } else { descargar(blob,nombreArchivo("pdf")); emitida(blob); } }
   catch(e){ toast("No se pudo generar el PDF: "+e.message); } finally{ $("expPdf").disabled=false; $("pdfDl").disabled=false; } }
+/* Carpeta del proyecto (pedido del usuario 2026-12-23): Guardar PDF abre el diálogo de Windows en la carpeta del proyecto.
+   Regla de POWER («Carpetas ING», 2026-12-17): en 00_Proyectos ING (Dropbox) cada proyecto tiene
+   Documentos ING\<Cliente>_Doc\<Proyecto>_doc (y Planos ING\…_PL). POWER guarda la ruta en proyectos.carpetas.doc.
+   - Se usa la carpeta raíz que POWER ya eligió (mismo sitio ingestructural.github.io → misma IndexedDB «ing_fs», clave «cpdir»);
+     si no está, se elige una vez aquí (se guarda en «cot_carpetas»).
+   - Proyecto sin carpeta (creado antes de la regla o pendiente): el Cotizador crea <Proyecto>_doc con el mismo nombre que usaría
+     POWER dentro de la carpeta del cliente (la recordada en el cliente o la de nombre equivalente). POWER después la encuentra
+     y la asocia («ya existían»). Si no hay carpeta del cliente clara, el diálogo parte en Documentos ING.
+   - Carpeta sin ningún archivo = «sin usar»: se muestra en otro color (chip junto a Guardar PDF) hasta guardar el primer PDF.
+     El navegador no puede cambiar el color de una carpeta en el Explorador de Windows. */
+const CARP={db:{}};
+function carpDB(n){ if(CARP.db[n]) return CARP.db[n]; CARP.db[n]=new Promise((ok,mal)=>{ const r=indexedDB.open(n,1);
+  r.onupgradeneeded=()=>r.result.createObjectStore("h"); r.onsuccess=()=>ok(r.result); r.onerror=()=>mal(r.error); }); return CARP.db[n]; }
+async function carpGet(k,n="cot_carpetas"){ try{ const db=await carpDB(n); return await new Promise((ok,mal)=>{ const q=db.transaction("h").objectStore("h").get(k); q.onsuccess=()=>ok(q.result); q.onerror=()=>mal(q.error); }); }catch(e){ return undefined; } }
+async function carpSet(k,v,n="cot_carpetas"){ try{ const db=await carpDB(n); await new Promise((ok,mal)=>{ const t=db.transaction("h","readwrite"); t.objectStore("h").put(v,k); t.oncomplete=ok; t.onerror=()=>mal(t.error); }); }catch(e){ console.warn("carpetas:",e); } }
+// mismas funciones de nombre que POWER (power-ing index.html: UP, TITLE, cpTitulo, winName, cpKey, projName)
+const CP_MENOR=new Set(["de","del","la","las","el","los","y","e","en","a","al","para","por","con","o","u","sin"]);
+const cpTITLE=v=>String(v||"").toLocaleLowerCase("es-CL").replace(/(^|[\s\-\/(.])(\p{L})/gu,(m,a,b)=>a+b.toLocaleUpperCase("es-CL"));
+const cpTitulo=s=>cpTITLE(String(s||"").replace(/\s+/g," ").trim()).replace(/(["'])(\p{L})/gu,(m,a,b)=>a+b.toLocaleUpperCase("es-CL")).split(" ").map((w,i)=>i&&CP_MENOR.has(w.toLocaleLowerCase("es-CL"))?w.toLocaleLowerCase("es-CL"):w).join(" ");
+const cpWin=(s,suf="")=>{ let t=String(s||"").normalize("NFC").replace(/[\u0000-\u001f]/g,"").replace(/[\\\/:|]/g,"-").replace(/"/g,"'").replace(/[*?<>]/g,"").replace(/\s+/g," ").trim();
+  t=t.slice(0,80).trim(); if(!/(\p{L}\.){2,}$/u.test(t)) t=t.replace(/[. ]+$/,""); if(!t) return ""; if(!suf&&/^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(\..*)?$/i.test(t)) t+="_"; return (t+suf).replace(/[. ]+$/,""); };
+const cpSin00=n=>String(n).replace(/^00_+/,"");
+const cpKey=s=>cpSin00(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/_(doc|pl)$/,"").replace(/\b(s\.?\s?a\.?|spa|ltda\.?|limitada|eirl|s\.?\s?p\.?\s?a\.?)(?=\s|$)/g," ").replace(/[^a-z0-9]+/g," ").trim();
+const cpProyNom=p=>cpWin(cpTitulo([p.proyecto,p.descripcion].filter(Boolean).join(" – ").toLocaleUpperCase("es-CL")),"_doc");
+const carpOk=()=>!!(window.showSaveFilePicker&&window.showDirectoryPicker&&window.indexedDB)&&!GUARDAR_DESCARGA&&!DEMO;
+const carpProy=()=>{ const L=(PW.data&&PW.data.proyectos)||[]; return L.find(x=>x.id===S.proyId)||(S.numero&&L.find(x=>x.codigo===S.numero))||null; };
+async function carpSubdirs(h){ const o=[]; for await(const [n,x] of h.entries()) if(x.kind==="directory") o.push(n); return o; }
+async function carpHijo(h,nom){ try{ return await h.getDirectoryHandle(nom); }catch(e){} const k=cpSin00(nom).toLowerCase();   // los pinchos (FijarING) ponen/quitan 00_
+  const f=(await carpSubdirs(h)).find(n=>cpSin00(n).toLowerCase()===k); return f?h.getDirectoryHandle(f):null; }
+async function carpVacia(d){ for await(const [,x] of d.entries()) if(x.kind==="file") return false; return true; }
+// raíz 00_Proyectos ING: la de POWER o la elegida aquí
+async function carpRaiz(){ return (await carpGet("base"))||(await carpGet("cpdir","ing_fs"))||null; }
+/* Busca (o crea) la carpeta del proyecto. Devuelve {dir, ruta, creada, vacia}, {inicio} si solo se sabe dónde empezar,
+   null si no aplica (sin proyecto de POWER o navegador sin acceso a carpetas) o "pausa" si se mostró un aviso (falta un clic). */
+async function carpetaProyecto(crear){
+  const p=carpOk()&&carpProy(); if(!p) return null;
+  const raiz=await carpRaiz(); if(!raiz){ if(crear) carpDialogo("base"); return crear?"pausa":null; }
+  let perm="prompt"; try{ perm=await raiz.queryPermission({mode:"readwrite"}); }catch(e){}
+  if(perm!=="granted"){ if(crear) carpDialogo("permiso",raiz); return crear?"pausa":null; }
+  const docs=await carpHijo(raiz,"Documentos ING"); if(!docs){ if(crear) toast(`«${raiz.name}» no tiene la carpeta Documentos ING`); return null; }
+  // 1) la ruta que guardó POWER
+  if(p.carpetas&&p.carpetas.doc){ const seg=String(p.carpetas.doc).split(/[\\\/]+/).filter(Boolean); let d=raiz;
+    for(const n of seg){ d=await carpHijo(d,n); if(!d) break; }
+    if(d) return {dir:d,ruta:seg.join("\\"),creada:false,vacia:await carpVacia(d)}; }
+  // 2) proyecto sin carpeta: la carpeta del cliente (recordada en POWER, de nombre equivalente o la única que la contiene)
+  const cli=((PW.data&&PW.data.clientes)||[]).find(c=>c.nombre===p.mandante), lista=await carpSubdirs(docs);
+  let cn=null; const mem=cli&&cli.carpetas&&cli.carpetas.doc;
+  if(mem) cn=lista.find(n=>cpSin00(n).toLowerCase()===String(mem).toLowerCase())||null;
+  if(!cn){ const k=cpKey(p.mandante); if(k){ let c=lista.filter(n=>cpKey(n)===k);
+    if(!c.length){ const kw=new Set(k.split(" ")); c=lista.filter(n=>{ const w=cpKey(n).split(" ").filter(Boolean); return w.length&&w.every(x=>kw.has(x)); }); }
+    if(c.length===1) cn=c[0]; } }
+  if(!cn) return {inicio:docs};   // cliente sin carpeta clara: no se adivina; el diálogo parte en Documentos ING
+  const ch=await docs.getDirectoryHandle(cn), nom=cpProyNom(p); if(!nom) return {inicio:ch};
+  let d=await carpHijo(ch,nom), creada=false;
+  if(!d){ if(!crear) return {inicio:ch,falta:"Documentos ING\\"+cn+"\\"+nom};
+    try{ d=await ch.getDirectoryHandle(nom,{create:true}); creada=true; toast("Carpeta creada: Documentos ING\\"+cn+"\\"+nom); }
+    catch(e){ toast("No se pudo crear la carpeta del proyecto: "+(e.message||e.name)); return {inicio:ch}; } }
+  return {dir:d,ruta:"Documentos ING\\"+cn+"\\"+d.name,creada,vacia:creada||await carpVacia(d)};
+}
+let CARP_T=0;
+async function carpRender(){ const c=$("carpChip"); if(!c) return; const t=++CARP_T;
+  let r=null; try{ r=await carpetaProyecto(false); }catch(e){} if(t!==CARP_T) return;
+  if(!r||!(r.dir||r.falta)){ c.hidden=true; return; }
+  c.hidden=false; const nueva=!r.dir||r.vacia; c.classList.toggle("nueva",nueva);
+  c.textContent="📁 "+(r.dir?r.dir.name:"carpeta por crear");
+  c.title=r.dir?(r.vacia?`Carpeta del proyecto, todavía sin archivos: ${r.ruta}. Guardar PDF se abre en ella.`:`Guardar PDF se abre en la carpeta del proyecto: ${r.ruta}`)
+    :`Este proyecto aún no tiene carpeta. Guardar PDF la crea según la regla de POWER: ${r.falta}`; }
+function carpDialogo(modo,raiz){ CARP.modo=modo; const t=$("carpTxt"), b=$("carpSi"); $("carpBase").hidden=modo==="base";
+  if(modo==="base"){ t.textContent="Para abrir Guardar PDF en la carpeta del proyecto, elija una vez la carpeta 00_Proyectos ING (Dropbox), la misma de «Carpetas ING» en POWER. Luego presione Guardar PDF de nuevo."; b.textContent="Elegir 00_Proyectos ING…"; }
+  else if(modo==="permiso"){ t.textContent=`El navegador necesita su permiso para usar «${raiz.name}». Presione «Dar permiso» y luego Guardar PDF de nuevo.`; b.textContent="Dar permiso"; }
+  else { t.textContent=$("carpChip").title; b.textContent="Guardar PDF"; }
+  $("carpBox").hidden=false; b.focus(); }
+// inicio del diálogo para Guardar PDF: carpeta del proyecto (la crea si falta), null = Documentos, "pausa" = falta un clic
+async function carpetaInicio(){ let r=null; try{ r=await carpetaProyecto(true); }catch(e){ console.warn("carpeta del proyecto:",e); }
+  if(r==="pausa") return r; if(r&&r.creada) carpRender(); CARP.ult=r&&r.dir||null; return r?(r.dir||r.inicio||null):null; }
+$("carpChip").addEventListener("click",()=>carpDialogo("info"));
+$("carpX").addEventListener("click",()=>{ $("carpBox").hidden=true; });
+$("carpBase").addEventListener("click",async()=>{ try{ const d=await showDirectoryPicker({id:"ing-carpetas",mode:"readwrite"});
+    if(!(await carpHijo(d,"Documentos ING"))) return toast(`«${d.name}» no tiene Documentos ING. Elija la carpeta 00_Proyectos ING.`);
+    await carpSet("base",d); toast("Carpeta raíz: "+d.name+" · presione Guardar PDF"); $("carpBox").hidden=true; carpRender(); }
+  catch(e){ if(e.name!=="AbortError") toast("No se pudo elegir la carpeta: "+e.message); } });
+$("carpSi").addEventListener("click",async()=>{ const m=CARP.modo;
+  if(m==="base") return $("carpBase").click();
+  if(m==="permiso"){ const raiz=await carpRaiz(); try{ const p=await raiz.requestPermission({mode:"readwrite"}); $("carpBox").hidden=true; toast(p==="granted"?"Permiso concedido: presione Guardar PDF":"Sin permiso para la carpeta"); carpRender(); }catch(e){ toast("No se pudo pedir permiso: "+e.message); } return; }
+  $("carpBox").hidden=true; guardarPdfClick(); });
 // Vista del PDF: se dibuja cada hoja con PDF.js (algunos Chrome no muestran PDF dentro de la página)
 async function verPdf(){ if(DEMO) return toast("Vista del PDF disponible en el sitio instalado");
   $("verPdf").disabled=true; toast("Generando PDF…");
@@ -2013,6 +2115,7 @@ $("revNueva").addEventListener("click",()=>{ $("revBox").hidden=true; REEMPLAZA=
 $("revX").addEventListener("click",()=>{ $("revBox").hidden=true; });
 $("impOk").addEventListener("click",()=>{ $("impBox").hidden=true; const id=(S.revisar||[])[0]; if(id&&$(id)) $(id).scrollIntoView({block:"center",behavior:"smooth"}); });
 $("saveFailDl").addEventListener("click",saveFailDescargar);
+$("saveFailCarp").addEventListener("click",saveFailCarpeta);
 $("saveFailX").addEventListener("click",()=>{ $("saveFail").hidden=true; SAVEFAIL=null; });
 $("saveFailReint").addEventListener("click",()=>{ const o=SAVEFAIL; $("saveFail").hidden=true; if(o&&o.reintentar) o.reintentar(); });
 $("verPdf").addEventListener("click",verPdf);
