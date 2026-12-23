@@ -1046,7 +1046,7 @@ function cuadroBloques(M){
     ...(S.tipo==="rapida"&&M.clp?[`<tr class="sum"><td colspan="3">${M.bol?"TOTAL HONORARIOS EN PESOS":"TOTAL NETO EN PESOS"}${M.vuf?` <span style="font-weight:400;font-size:10pt">(UF ${clp(M.vuf).replace("$ ","$")}${S.fecha?" al "+fdate(S.fecha):""})</span>`:""}</td><td class="tot">${M.vuf?clp(M.t.neto*M.vuf):ph("valor UF")}</td></tr>`]:[])];
   return [
     {tabla:{pre:`<div class="band">A. COTIZACIÓN</div>`, cols:COLS_CUADRO, head:`<tr><th>ITEM</th><th>hh/ing.</th><th>hh/proy.</th><th>TOTAL (UF)</th></tr>`, rows, keepLast:S.tipo==="rapida"&&M.clp?3:2}},
-    {html:`<table class="tc" style="margin-top:14px">${COLS_CUADRO}<thead><tr><th>B. ENTREGABLES</th><th>PLANOS A1</th><th>MDC<br>INFORME</th><th>EETT</th></tr></thead><tbody>
+    {html:`<div class="band">B. ENTREGABLES</div><table class="tc">${COLS_CUADRO}<thead><tr><th></th><th>PLANOS A1</th><th>MDC<br>INFORME</th><th>EETT</th></tr></thead><tbody>
   <tr><td>Documentos</td><td class="num">—</td><td class="num"><b>${M.t.ent.m}</b></td><td class="num"><b>${M.t.ent.e}</b></td></tr>
   <tr><td>Planos</td><td class="num"><b>${M.t.ent.p}</b></td><td class="num">—</td><td class="num">—</td></tr></tbody></table>
   <div class="leg">PLANO A1: DIGITAL FORMATO A1 · MDC/INF.: MEMORIA DE CÁLCULO/INFORME · EETT: ESPECIFICACIONES TÉCNICAS</div>`}];
