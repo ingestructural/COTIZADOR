@@ -965,7 +965,8 @@ function bloquesMarco(M){
   const adic=lines(cm.notas);
   if(adic.length) B.push({html:`<div class="band">${det.length?"D":"C"}. NOTAS ADICIONALES</div><ul>${adic.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`});
   const notas=[`Condición ${(cm.cond|0)+1}: ${t.cond[cm.cond|0]}.`, "Entregables en formato DWG y PDF.", ...(cl?[`Valor UF utilizado: ${clp(M.vuf)}${S.fecha?" al "+fdate(S.fecha):""}.`]:[])];
-  B.push({html:`<div style="display:flex;gap:24px;align-items:flex-start;margin-top:4px"><div class="leg" style="text-align:left;flex:0 0 46%;margin-top:0;line-height:1.2;font-size:7pt;padding:3px 5px">${notas.map(esc).join("<br>")}</div><div class="firma" style="position:relative;margin:${firmaOn()?"2.6cm":"0.9cm"} 0 0 auto;flex:0 0 auto;line-height:1.25;border-top:1px solid #555;padding:3px .6cm 0;min-width:6.5cm;text-align:center"><div class="fb">${firmaImgHtml(firmaGeo().top,firmaGeo().left)}${FIRMA[0]}<br><span>${FIRMA[1]}<br>${ISO_HTML}${FIRMA[2]}</span></div></div></div>`});
+  const fin=(s=1)=>`<div style="display:flex;gap:24px;align-items:flex-start;margin-top:4px"><div class="leg" style="text-align:left;flex:0 0 46%;margin-top:0;line-height:1.2;font-size:7pt;padding:3px 5px">${notas.map(esc).join("<br>")}</div><div class="firma" style="position:relative;margin:${firmaOn()?(2.6*s).toFixed(2)+"cm":"0.9cm"} 0 0 auto;flex:0 0 auto;line-height:1.25;border-top:1px solid #555;padding:3px .6cm 0;min-width:6.5cm;text-align:center"><div class="fb">${firmaImgHtml(firmaGeo().top,firmaGeo().left,s)}${FIRMA[0]}<br><span>${FIRMA[1]}<br>${ISO_HTML}${FIRMA[2]}</span></div></div></div>`;
+  B.push({html:fin(),red:firmaOn()?FIRMA_RED.map(fin):[]});
   return B;
 }
 
@@ -985,14 +986,16 @@ const firmaOn=()=>!!(S.firmar===true&&FIRMA_IMG&&FIRMA_IMG.png);
 const FIRMA_GEO={marco:{alto:4.0,top:-2.45,left:0.45}, otros:{alto:4.7,top:-3.05,left:0.5}}, FIRMA_MAXW=7.5;
 const firmaGeo=()=>FIRMA_GEO[S.tipo==="marco"?"marco":"otros"];
 // posición y tamaño ajustables (arrastrando en la vista): uno para Contrato marco y otro para Express/Formal/Flexible; se guardan con la firma
+const FIRMA_RED=[0.85,0.7];   // «reduce un poco» (usuario 2026-12-23): se prueba 85 % y luego 70 %
 const firmaPosK=()=>S.tipo==="marco"?"marco":"otros";
 const firmaPos=()=>Object.assign({dx:0,dy:0,k:1},((FIRMA_IMG&&FIRMA_IMG.ubic)||{})[firmaPosK()]);
 // tamaño de la firma en cm (alto 3,8 cm × escala, ancho máximo 7,5 cm × escala)
-const firmaCm=()=>{ const k=firmaPos().k, r=FIRMA_IMG.w/FIRMA_IMG.h; let h=firmaGeo().alto*k, w=h*r; if(w>FIRMA_MAXW*k){ w=FIRMA_MAXW*k; h=w/r; } return {w,h}; };
-const firmaImgHtml=(top,left)=>{ if(!firmaOn()) return ""; const q=firmaPos(), z=firmaCm(), T=top+q.dy, Lf=left+q.dx;
-  return `<img class="fimg" src="${FIRMA_IMG.png}" alt="" data-t="${top}" data-l="${left}" title="Arrastre para mover · esquina azul para cambiar el tamaño · doble clic para volver a la posición inicial" style="position:absolute;top:${T}cm;left:${Lf}cm;width:${z.w}cm;height:${z.h}cm;cursor:move;z-index:3">`+
+// s: reducción de la firma cuando quedaría sola en una hoja nueva (2026-12-23, ver paginar); 1 = tamaño normal
+const firmaCm=(s=1)=>{ const k=firmaPos().k, r=FIRMA_IMG.w/FIRMA_IMG.h; let h=firmaGeo().alto*k, w=h*r; if(w>FIRMA_MAXW*k){ w=FIRMA_MAXW*k; h=w/r; } return {w:w*s,h:h*s}; };
+const firmaImgHtml=(top,left,s=1)=>{ if(!firmaOn()) return ""; const q=firmaPos(), z=firmaCm(s), T=s*(top+q.dy), Lf=left+q.dx;
+  return `<img class="fimg" src="${FIRMA_IMG.png}" alt="" data-t="${top}" data-l="${left}" data-s="${s}" title="Arrastre para mover · esquina azul para cambiar el tamaño · doble clic para volver a la posición inicial" style="position:absolute;top:${T}cm;left:${Lf}cm;width:${z.w}cm;height:${z.h}cm;cursor:move;z-index:3">`+
     `<span class="fhandle" title="Arrastre para cambiar el tamaño" style="left:${Lf+z.w}cm;top:${T+z.h}cm"></span>`; };
-const firma=()=>`<div class="firma"><div class="fb">${firmaImgHtml(firmaGeo().top,firmaGeo().left)}${FIRMA[0]}<br><span>${FIRMA[1]}<br>${ISO_HTML}${FIRMA[2]}</span></div></div>`;
+const firma=(s=1)=>`<div class="firma"${s<1?` style="margin-top:${(3.2*s).toFixed(2)}cm"`:""}><div class="fb">${firmaImgHtml(firmaGeo().top,firmaGeo().left,s)}${FIRMA[0]}<br><span>${FIRMA[1]}<br>${ISO_HTML}${FIRMA[2]}</span></div></div>`;
 // Datos de facturación y transferencia (2026-12-14): opción por cotización (S.factOn; activada salvo false, pedido del usuario: «que yo lo pueda apagar») en Express, Formal y Flexible; nunca en Contrato marco.
 // Los datos son de la empresa y valen para todas: navegador (cot_fact) + POWER (cotizador_config/facturacion).
 // Datos bancarios: planilla del usuario (2026-12-14). Razón social y RUT: certificado SII del usuario (76.987.907-2, DV verificado con módulo 11); dirección dictada por el usuario.
@@ -1093,7 +1096,7 @@ function seccion(tit,items,phT,tag="h3"){ const L=items.length?items:[null];
 const HDR_MARCO=()=>hdr(T().titulo,"Contrato marco "+esc(T().nombre)+((S.cm&&S.cm.of.contrato)?" · "+esc(S.cm.of.contrato):""));
 const HDR_RAPIDA=()=>hdr("J. GERMÁN AGUILERA HAFNER","Ingeniero Civil · Ingeniería Estructural");
 const HDR_FORMAL=()=>hdr("COTIZACIÓN DE SERVICIOS DE INGENIERÍA",val(S.proyecto,"proyecto"));
-function bloquesRapida(M){ return [{html:`<div style="text-align:center;font-weight:700;font-size:1.15em;color:#1f3864;letter-spacing:.02em;margin:0 0 10px">COTIZACIÓN SERVICIOS DE INGENIERÍA</div>`+tablaDatos()}, ...cuadroBloques(M), ...obsBloques(), ...factBloques(`<div class="band">${obsLineas().length?"D":"C"}. DATOS PARA FACTURACIÓN Y TRANSFERENCIA</div>`), {html:firma()}]; }
+function bloquesRapida(M){ return [{html:`<div style="text-align:center;font-weight:700;font-size:1.15em;color:#1f3864;letter-spacing:.02em;margin:0 0 10px">COTIZACIÓN SERVICIOS DE INGENIERÍA</div>`+tablaDatos()}, ...cuadroBloques(M), ...obsBloques(), ...factBloques(`<div class="band">${obsLineas().length?"D":"C"}. DATOS PARA FACTURACIÓN Y TRANSFERENCIA</div>`), {html:firma(),red:FIRMA_RED.map(firma)}]; }
 // C. Observaciones de la Express (2026-12-02): solo si hay texto; «#» = subtítulo. Cada subtítulo va junto a su primera línea.
 function obsBloques(){ const L=obsLineas(); if(!L.length) return [];
   const B=[]; let pend=`<div class="band">C. OBSERVACIONES</div>`;
@@ -1172,6 +1175,9 @@ function paginar(H,bloques){
     const hSin=`<div data-k="${esc(key)}"${L.brk?' class="brk"':''}>${h0}</div>`;
     let h=L.esp?`<div data-k="${esc(key)}"${L.brk?' class="brk"':''}><div class="esp" style="height:${L.esp*12}px"></div>${h0}</div>`:hSin, a=alto(h), salto=false;
     if(L.brk&&cur.length){ nueva(); salto=true; }
+    // firma (último bloque): si no cabe y quedaría sola en la hoja siguiente, se achica para dejarla al pie de la hoja anterior
+    // (pedido del usuario 2026-12-23). No se aplica si el usuario la mandó a otra hoja o le agregó espacio.
+    if(b.red&&!salto&&!L.esp&&cur.length&&usado+a>disp){ for(const r of b.red){ const hr=`<div data-k="${esc(key)}">${r}</div>`, ar=alto(hr); if(usado+ar<=disp){ h=hr; a=ar; break; } } }
     // toda tabla va completa en una hoja: si no cabe en lo que queda, pasa entera a la hoja siguiente
     if(usado+a>disp&&cur.length){ saltar(); salto=true; }
     // el espacio agregado con «＋ espacio» solo sirve para empujar el bloque: si el bloque queda arriba de una hoja nueva,
@@ -2193,11 +2199,11 @@ $("doc").addEventListener("pointerdown",e=>{ const t=e.target; if(!t.classList||
   FDRAG={mode:t.classList.contains("fimg")?"mover":"tamano",img,h:img.nextElementSibling,x:e.clientX,y:e.clientY,p0:firmaPos(),z0:firmaCm(),cm:pg.getBoundingClientRect().width/21.59};
   t.setPointerCapture&&t.setPointerCapture(e.pointerId); });
 $("doc").addEventListener("pointermove",e=>{ if(!FDRAG) return; const D=FDRAG, dx=(e.clientX-D.x)/D.cm, dy=(e.clientY-D.y)/D.cm, t0=+D.img.dataset.t, l0=+D.img.dataset.l;
-  let q={...D.p0};
-  if(D.mode==="mover"){ q.dx=D.p0.dx+dx; q.dy=D.p0.dy+dy; }
-  else { const k=Math.max(0.4,Math.min(2.5,D.p0.k*Math.max((D.z0.w+dx)/D.z0.w,(D.z0.h+dy)/D.z0.h))); q.k=k; }
-  D.q=q; const r=FIRMA_IMG.w/FIRMA_IMG.h; let h=firmaGeo().alto*q.k, w=h*r; if(w>FIRMA_MAXW*q.k){ w=FIRMA_MAXW*q.k; h=w/r; }
-  Object.assign(D.img.style,{top:(t0+q.dy)+"cm",left:(l0+q.dx)+"cm",width:w+"cm",height:h+"cm"}); Object.assign(D.h.style,{top:(t0+q.dy+h)+"cm",left:(l0+q.dx+w)+"cm"}); });
+  const s=+D.img.dataset.s||1; let q={...D.p0};
+  if(D.mode==="mover"){ q.dx=D.p0.dx+dx; q.dy=D.p0.dy+dy/s; }
+  else { const k=Math.max(0.4,Math.min(2.5,D.p0.k*Math.max((D.z0.w*s+dx)/(D.z0.w*s),(D.z0.h*s+dy)/(D.z0.h*s)))); q.k=k; }
+  D.q=q; const r=FIRMA_IMG.w/FIRMA_IMG.h; let h=firmaGeo().alto*q.k, w=h*r; if(w>FIRMA_MAXW*q.k){ w=FIRMA_MAXW*q.k; h=w/r; } h*=s; w*=s;
+  Object.assign(D.img.style,{top:s*(t0+q.dy)+"cm",left:(l0+q.dx)+"cm",width:w+"cm",height:h+"cm"}); Object.assign(D.h.style,{top:(s*(t0+q.dy)+h)+"cm",left:(l0+q.dx+w)+"cm"}); });
 const finDrag=()=>{ if(!FDRAG) return; const q=FDRAG.q; FDRAG=null; if(!q) return;
   FIRMA_IMG.ubic={...(FIRMA_IMG.ubic||{}),[firmaPosK()]:{dx:+q.dx.toFixed(2),dy:+q.dy.toFixed(2),k:+q.k.toFixed(3)}}; firmaGuardarPos(); renderDoc(); };
 $("doc").addEventListener("pointerup",finDrag); $("doc").addEventListener("pointercancel",finDrag);
