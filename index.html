@@ -186,6 +186,8 @@ label.chk input{width:18px;height:18px;flex:0 0 auto;margin:0}
 .ed fieldset>legend{float:left;width:100%;padding:0 0 6px;margin:0 0 4px;border-bottom:1px solid var(--line)}
 .ed fieldset>legend+*{clear:both}
 .ed fieldset{padding-top:14px}
+.ed .resvv{width:auto;min-width:22em;border:1px solid var(--line);border-radius:4px;background:var(--panel)}
+.ed .resvv td{padding:4px 10px}.ed .resvv td.t{font-size:1rem}.ed .resvv tr.tt td{font-weight:700;border-top:2px solid var(--accent)}
 .ed .sub2{border-top:1px dashed var(--line);padding-top:10px;margin-top:4px}
 input,select,textarea{font:inherit;font-size:.92rem;color:var(--fg);background:var(--input);border:1px solid var(--line);border-radius:4px;padding:6px 8px;width:100%;box-sizing:border-box;min-width:0}
 textarea{min-height:64px;resize:vertical}
@@ -446,6 +448,8 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
         <button type="button" class="btn x" id="ufHoy" style="color:var(--accent)">Actualizar UF</button></div>
       <span class="hint" id="ufMsg"></span>
     </div>
+    <!-- valores finales a la vista junto a la UF (pedido 2026-12-23: «para no tener que ir a mirarlo arriba») -->
+    <table class="it resvv" id="resVV"></table>
     <label for="documento" data-only="formal flexible marco" style="max-width:26em">Documento de cobro<select id="documento"><option value="F">Factura ING Estructural (+ IVA)</option><option value="B">Boleta de honorarios G. Aguilera (sin IVA)</option></select></label>
     <div class="ncol" data-only="formal flexible marco">
       <label class="nfila" for="iva">IVA (%)<input id="iva" type="number" step="0.1" min="0"></label>
@@ -1119,6 +1123,9 @@ function portadaFormal(){ const M=modelo();
    </tbody></table>${firma()}`;
 }
 // filas del resumen económico (sección 4): siempre en UF; la columna en pesos es opcional (panel: «Monto en pesos»)
+function renderResVV(M){ const el=$("resVV"); if(!el) return;
+  const F=S.tipo==="rapida"?[{k:M.bol?"Total honorarios":"Total neto",v:M.t.neto,b:true}]:resumenFilas(M).map(r=>({...r,k:r.k.replace(" (sección 3)","").replace(/^TOTAL COTIZACIÓN.*/,M.bol?"Total (bruto)":"Total")}));
+  el.innerHTML=`<thead><tr><th></th><th style="text-align:right">UF</th><th style="text-align:right">Pesos</th></tr></thead><tbody>${F.map(r=>`<tr${r.b?' class="tt"':""}><td>${esc(r.k)}</td><td class="t">${f2(r.v)}</td><td class="t">${M.vuf?clp(r.v*M.vuf):"—"}</td></tr>`).join("")}</tbody>`; }
 function resumenFilas(M){ return [{k:M.bol?"Honorarios (sección 3)":"Subtotal Neto (sección 3)",v:M.t.neto}, ...(M.bol?[]:[{k:`IVA (${f1(M.ivaP)}%)`,v:M.iva}]),
   {k:M.bol?"TOTAL COTIZACIÓN (BRUTO, BOLETA DE HONORARIOS)":"TOTAL COTIZACIÓN",v:M.tot,b:true}]; }
 function bloquesFormal(M){
@@ -1188,7 +1195,7 @@ function paginar(H,bloques){
   nueva(); m.remove();
   return hojas.map(bs=>hoja(H,bs.map(h=>`<div class="blk">${h}</div>`).join(""))).join("");
 }
-function renderDoc(){ const M=modelo(); setTimeout(carpRender,0); renderFact(); renderCond(); $("edNum").textContent=numRev()||"(sin N°)"; $("layReset").hidden=!(S.lay&&Object.keys(S.lay).length); if($("guardMsg")&&S.guardado) $("guardMsg").textContent=`Guardada ${new Date(S.guardado).toLocaleString("es-CL")}${PW.logged&&(S.proyId||S.numero)?" · guardando cambios…":" · cambios sin guardar"}`;
+function renderDoc(){ const M=modelo(); setTimeout(carpRender,0); renderResVV(M); renderFact(); renderCond(); $("edNum").textContent=numRev()||"(sin N°)"; $("layReset").hidden=!(S.lay&&Object.keys(S.lay).length); if($("guardMsg")&&S.guardado) $("guardMsg").textContent=`Guardada ${new Date(S.guardado).toLocaleString("es-CL")}${PW.logged&&(S.proyId||S.numero)?" · guardando cambios…":" · cambios sin guardar"}`;
   $("doc").className = S.tipo==="marco"?"marco":"";
   $("doc").innerHTML = S.tipo==="marco" ? paginar(HDR_MARCO(),bloquesMarco(M)) : S.tipo==="rapida" ? paginar(HDR_RAPIDA(),bloquesRapida(M)) : hoja(HDR_FORMAL(),portadaFormal())+paginar(HDR_FORMAL(),bloquesFormal(M)); }
 const cotLabel=c=>[c.numero||"(sin N°)", c.rev?"Rev. "+c.rev:"", c.mandante, c.proyecto, {rapida:"Express",formal:"Formal",flexible:"Flexible",marco:"Contrato marco"}[c.tipo]||"", c.estado, fdate(c.fecha)].filter(Boolean).join(" · ");
