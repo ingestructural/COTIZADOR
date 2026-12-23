@@ -173,6 +173,8 @@ legend{font-family:var(--f-display);font-weight:600;font-size:1.1rem;padding:0 6
 label{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(--muted);font-weight:600;min-width:0}
 label.chk{flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;margin:4px 0}
 label.chk input{width:18px;height:18px;flex:0 0 auto;margin:0}
+.ed label.chk.big{font-weight:700}
+.ed .sub2{border-top:1px dashed var(--line);padding-top:10px;margin-top:4px}
 input,select,textarea{font:inherit;font-size:.92rem;color:var(--fg);background:var(--input);border:1px solid var(--line);border-radius:4px;padding:6px 8px;width:100%;box-sizing:border-box;min-width:0}
 textarea{min-height:64px;resize:vertical}
 select[size]{background:var(--panel);padding:2px}
@@ -408,15 +410,31 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
     </details>
   </fieldset>
 
-  <fieldset data-only="rapida">
-    <legend>Observaciones y condiciones (opcional)</legend>
-    <label for="obs">Se imprimen bajo el cuadro como «C. Observaciones». Una línea por punto; una línea con «#» al inicio o entre ** es un subtítulo. Se puede pegar texto con formato (** negrita, viñetas «-» o «•»): queda limpio en la cotización.<textarea id="obs" placeholder="# Forma de pago&#10;50 % al inicio, contra orden de compra"></textarea></label>
+  <!-- Parte inferior del editor ordenada por tema (pedido 2026-12-23: «está desordenada, me cuesta encontrar los valores»):
+       1 Valor y vigencia · 2 Forma de pago · 3 No incluye · 4 Contenido (Formal/Flexible) · 5 Plazo y otras condiciones / Observaciones · 6 Facturación -->
+  <fieldset data-only="marco">
+    <legend>Contrato marco <span class="src">tarifas del contrato</span></legend>
+    <div id="cmBox"></div>
+  </fieldset>
+
+  <fieldset data-only="rapida formal flexible marco">
+    <legend>Valor y vigencia</legend>
+    <label class="chk big"><input type="checkbox" id="conCLPchk"> Mostrar también el valor en pesos ($)</label>
+    <div class="hint" style="margin-top:-6px"><span data-only="rapida">Se imprime bajo el total del cuadro.</span><span data-only="formal flexible">Se imprime en el resumen económico (punto 4).</span><span data-only="marco">Agrega una columna en pesos al resumen.</span> Se calcula con el valor UF de abajo.</div>
+    <div class="grid2">
+      <label for="valorUF">Valor UF (del día, desde POWER)<input id="valorUF" type="number" step="0.01" min="0" readonly title="Se toma de POWER; use «Actualizar UF» para recargarla"></label>
+      <div class="row" style="align-items:flex-end"><button type="button" class="btn x" id="ufHoy" style="color:var(--accent)">Actualizar UF</button><span class="hint" id="ufMsg"></span></div>
+      <label for="documento" data-only="formal flexible marco">Documento de cobro<select id="documento"><option value="F">Factura ING Estructural (+ IVA)</option><option value="B">Boleta de honorarios G. Aguilera (sin IVA)</option></select></label>
+      <label for="iva" data-only="formal flexible marco">IVA (%)<input id="iva" type="number" step="0.1" min="0"></label>
+    </div>
+    <div class="row" data-only="formal flexible marco" style="gap:6px;align-items:flex-end"><label for="validez" style="flex:1">Validez de la oferta<input id="validez" type="number" min="0" step="1"></label>
+      <label for="validezU" style="width:130px">Unidad<select id="validezU"><option>días</option><option>días corridos</option><option>semanas</option></select></label></div>
   </fieldset>
 
   <fieldset data-only="rapida formal flexible">
-    <legend>Condiciones tipo (opcionales)</legend>
-    <div class="hint">Express: se imprimen en «C. Observaciones». Formal y Flexible: forma de pago en 5.1 y exclusiones en 2.2 No incluye.</div>
-    <label class="chk"><input type="checkbox" id="fpOn"> Forma de pago tipo</label>
+    <legend>Forma de pago</legend>
+    <div class="hint"><span data-only="rapida">Se imprime en «C. Observaciones».</span><span data-only="formal flexible">Se imprime en el punto 5.1.</span></div>
+    <label class="chk big"><input type="checkbox" id="fpOn"> Usar una forma de pago tipo</label>
     <div class="grid2">
       <label for="fpOp" style="grid-column:1/-1">Forma de pago<select id="fpOp"></select></label>
       <label for="fpA">% anticipo<input id="fpA" type="number" min="0" max="100" step="5"></label>
@@ -424,28 +442,21 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
     </div>
     <label for="fpTxt" id="fpTxtL" hidden>Forma de pago propia (escriba A y S donde van los porcentajes)<textarea id="fpTxt" placeholder="A % de anticipo …; S % de saldo contra …"></textarea></label>
     <label class="chk"><input type="checkbox" id="fpTr"> Agregar «Pago por transferencia bancaria…»</label>
-    <div class="hint" style="font-weight:600;margin:10px 0 4px">No incluye (marque las que correspondan)</div>
-    <div id="excBox"></div>
-    <div class="row" style="gap:6px;align-items:flex-end"><label for="excNew" style="flex:1">Agregar otra exclusión a la lista<input id="excNew" placeholder="Escriba y presione Agregar"></label><button type="button" class="btn" id="excAdd">Agregar</button></div>
-    <div class="hint">Las que agregue quedan en la lista para todas las cotizaciones (se guardan en POWER); × la quita de la lista.</div>
-  </fieldset>
-
-  <fieldset data-only="marco">
-    <legend>Contrato marco <span class="src">tarifas del contrato</span></legend>
-    <div id="cmBox"></div>
-  </fieldset>
-
-  <fieldset data-only="rapida formal flexible marco">
-    <legend>Valores y vigencia</legend>
-    <div class="row" data-only="formal flexible marco" style="gap:6px;align-items:flex-end"><label for="validez" style="flex:1">Validez de la oferta<input id="validez" type="number" min="0" step="1"></label>
-      <label for="validezU" style="width:110px">Unidad<select id="validezU"><option>días</option><option>días corridos</option><option>semanas</option></select></label></div>
-    <div class="grid2">
-      <label for="valorUF">Valor UF (UF del día de POWER)<input id="valorUF" type="number" step="0.01" min="0" readonly title="Se toma de POWER; use «Actualizar UF» para recargarla"></label>
-      <label for="iva" data-only="formal flexible marco">IVA (%)<input id="iva" type="number" step="0.1" min="0"></label>
-      <label for="conCLP">Monto en pesos (Express: bajo el total del cuadro; Formal y Flexible: resumen, punto 4)<select id="conCLP"><option value="no">No incluir (solo UF)</option><option value="si">Incluir columna en pesos</option></select></label>
-      <label for="documento" data-only="formal flexible marco">Documento de cobro<select id="documento"><option value="F">Factura ING Estructural (+ IVA)</option><option value="B">Boleta de honorarios G. Aguilera (sin IVA)</option></select></label>
+    <div data-only="formal flexible" class="sub2">
+      <div class="hint" style="font-weight:600;margin-bottom:4px">Hitos de pago (opcional, tabla con % y UF)</div>
+      <table class="it" id="tPagos"><thead><tr><th style="width:70px">%</th><th>Hito</th><th style="text-align:right">UF</th><th></th></tr></thead><tbody></tbody></table>
+      <div class="row" style="margin-top:6px"><button type="button" class="btn" id="addPago">Agregar hito</button><span class="hint" id="pctSum"></span></div>
     </div>
-    <div class="row"><button type="button" class="btn x" id="ufHoy" style="color:var(--accent)">Actualizar UF</button><span class="hint" id="ufMsg"></span></div>
+  </fieldset>
+
+  <fieldset data-only="rapida formal flexible">
+    <legend>No incluye</legend>
+    <div class="hint"><span data-only="rapida">Se imprime en «C. Observaciones».</span><span data-only="formal flexible">Se imprime en el punto 2.2.</span></div>
+    <div class="hint" style="font-weight:600;margin:4px 0 0">Exclusiones tipo (marque las que correspondan)</div>
+    <div id="excBox"></div>
+    <div class="row" style="gap:6px;align-items:flex-end"><label for="excNew" style="flex:1">Agregar otra exclusión tipo a la lista<input id="excNew" placeholder="Escriba y presione Agregar"></label><button type="button" class="btn" id="excAdd">Agregar</button></div>
+    <div class="hint">Las que agregue quedan en la lista para todas las cotizaciones (se guardan en POWER); × la quita de la lista.</div>
+    <label for="noIncluye" data-only="formal flexible" class="sub2">Otras exclusiones de esta cotización (una línea por punto)<textarea id="noIncluye"></textarea></label>
   </fieldset>
 
   <fieldset data-only="formal flexible">
@@ -453,22 +464,22 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
     <div class="hint" id="contHint"></div>
     <label for="antecedentes">1. Antecedentes del proyecto<textarea id="antecedentes"></textarea></label>
     <label for="incluye">2.1 Incluye (una línea por punto)<textarea id="incluye"></textarea></label>
-    <label for="noIncluye">2.2 No incluye (una línea por punto)<textarea id="noIncluye"></textarea></label>
     <div id="ex2"></div>
     <button type="button" class="btn" data-addx="2" id="addX2">Agregar punto al 2</button>
   </fieldset>
+
   <fieldset data-only="formal flexible">
-    <legend>Condiciones</legend>
-    <div>
-      <div class="hint" style="font-weight:600;margin-bottom:4px">5.1 Forma de pago (hitos)</div>
-      <table class="it" id="tPagos"><thead><tr><th style="width:70px">%</th><th>Hito</th><th style="text-align:right">UF</th><th></th></tr></thead><tbody></tbody></table>
-      <div class="row" style="margin-top:6px"><button type="button" class="btn" id="addPago">Agregar hito</button><span class="hint" id="pctSum"></span></div>
-    </div>
+    <legend>Plazo y otras condiciones</legend>
     <label for="plazoTxt">5.2 Plazo de entrega: condiciones adicionales (opcional, una por línea)<textarea id="plazoTxt" placeholder="El plazo de ejecución se toma de «Datos de la cotización»"></textarea></label>
     <label for="otras">5.4 Otras condiciones (una línea por punto)<textarea id="otras"></textarea></label>
     <div id="ex5"></div>
     <button type="button" class="btn" data-addx="5" id="addX5">Agregar punto al 5</button>
     <button type="button" class="btn" id="usarPlantilla" data-only="flexible">Rellenar con textos de plantilla</button>
+  </fieldset>
+
+  <fieldset data-only="rapida">
+    <legend>Observaciones (texto libre)</legend>
+    <label for="obs">Se imprimen bajo el cuadro como «C. Observaciones», después de la forma de pago y de lo que no incluye. Una línea por punto; una línea con «#» al inicio o entre ** es un subtítulo. Se puede pegar texto con formato (** negrita, viñetas «-» o «•»): queda limpio en la cotización.<textarea id="obs" placeholder="# Otras condiciones&#10;Visitas a terreno adicionales se cobran aparte"></textarea></label>
   </fieldset>
 
   <fieldset data-only="rapida formal flexible">
@@ -705,9 +716,21 @@ function renderIngreso(){ const r=$("fechaIngRow"); r.hidden=!S.fechaIngreso||S.
 // ítem que empieza con «#» = subtítulo de sección en el cuadro (sin HH ni monto), p. ej. «# NAVE PROCESOS» (2026-11-27)
 // también es subtítulo un ítem con nombre y 0 HH de ingeniería y 0 HH de proyecto (o en blanco): resume los ítems siguientes (pedido del usuario 2026-11-30)
 const esSec=it=>{ const n=String(it&&it.n||"").trim(); return !!n&&(/^#/.test(n)||(!num(it.hi)&&!num(it.hp)&&!num(it.uf))); }, secTxt=it=>String(it.n).trim().replace(/^#+\s*/,"").toLocaleUpperCase("es-CL"); // subtítulo siempre en mayúsculas (pedido 2026-11-30)
-// ítem con HH: solo la primera letra en mayúscula (pedido 2026-11-30). Se respetan siglas (p. ej. AISC, 3D) salvo que todo el nombre venga en mayúsculas.
-const itemTxt=it=>{ const n=String(it&&it.n||"").trim().replace(/\s+/g," "); if(!n) return n; const todoMay=n===n.toLocaleUpperCase("es-CL")&&/\p{L}{4}/u.test(n);
-  const t=n.split(" ").map(w=>(/\d/.test(w)||(!todoMay&&/\p{Lu}{2}/u.test(w)&&w===w.toLocaleUpperCase("es-CL")))?w:w.toLocaleLowerCase("es-CL")).join(" ");
+// ítem con HH: primera letra en mayúscula y el resto en minúscula, siempre (pedido 2026-11-30, reforzado 2026-12-23).
+// Excepciones (siglas): códigos con números como 3D, 2D, A1, A0 (van en mayúscula); siglas conocidas (SIGLAS, se escriben como en la lista);
+// palabras con mayúscula interior como NCh o MPa; y, si el nombre no viene todo en mayúsculas, palabras cortas (hasta 4 letras) escritas en mayúsculas que no sean palabras comunes.
+const SIGLAS=["AISC","ACI","AWS","ASCE","ASTM","NCh","LRFD","ASD","BIM","CAD","DWG","DXF","IFC","PDF","RAM","SAP","SAP2000","ETABS","HH","UF","IVA","EETT","ETT","MDC","ITO","OC","HES","RUT","CLP","USD","MOP","DOM","MINVU","SERVIU","SEREMI","SEC","SII","CMPC","AASA","ING","HA","HDPE","PVC","EPS","RFI","PTAS","PTAP","GIS","LIDAR","FEM","AA","NTM","DS","CBR","SPT","MASW","UTM","QA","QC"];
+const SIG_MAP=new Map(SIGLAS.map(x=>[x.toLocaleLowerCase("es-CL"),x]));
+const PAL_COMUNES=new Set("a al ante bajo con de del desde e el en entre la las lo los o para por sin sobre su sus u un una uno y ya muro losa viga nave piso obra base plan pozo ducto tubo tapa peso pila cota mesa caja zona area área foso eje ejes".split(" "));
+const itemTxt=it=>{ const n=String(it&&it.n||"").trim().replace(/\s+/g," "); if(!n) return n; const todoMay=n===n.toLocaleUpperCase("es-CL");
+  const t=n.split(" ").map(w=>{ const m=w.match(/^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/u), pre=m[1], c=m[2], post=m[3]; if(!c) return w;
+    const lo=c.toLocaleLowerCase("es-CL"), up=c.toLocaleUpperCase("es-CL");
+    if(/^\p{L}{0,2}\d+\p{L}{0,2}$/u.test(c)) return pre+up+post;                       // 3D, A1, A0, 2D
+    if(/\d/.test(c)) return w;                                                          // otros con números (m2, 2do): como se escribieron
+    if(SIG_MAP.has(lo)) return pre+SIG_MAP.get(lo)+post;                                 // sigla conocida
+    if(/^\p{L}+\p{Lu}/u.test(c)&&/\p{Ll}/u.test(c)&&!/^\p{Lu}\p{Ll}+$/u.test(c)) return w;  // NCh, MPa, kN
+    if(!todoMay&&c===up&&c.length>=2&&c.length<=4&&!PAL_COMUNES.has(lo)) return w;      // sigla corta escrita en mayúsculas
+    return pre+lo+post; }).join(" ");
   return t.charAt(0).toLocaleUpperCase("es-CL")+t.slice(1); };
 // monto fijo del ítem (2026-12-02): si el ítem tiene «uf» escrito, ese monto manda sobre HH × tarifa (ítems leídos de una cotización externa)
 const ufHH=it=>num(it.hi)*num(S.tIng)+num(it.hp)*num(S.tProy), ufFijo=it=>String(it&&it.uf!=null?it.uf:"").trim()!==""&&num(it.uf)>0;
@@ -721,8 +744,8 @@ function totales(){
 }
 
 /* ---------------- editor ---------------- */
-const FIELDS=["estado","rev","plazoU","validezU","mandante","proyecto","contacto","fecha","numero","plazo","tIng","tProy","validez","antecedentes","incluye","noIncluye","valorUF","iva","documento","conCLP","ent_p","ent_m","ent_e","plazoTxt","otras","obs"];
-function fillFields(){FIELDS.forEach(k=>{$(k).value=S[k]??""}); renderListaProy();}
+const FIELDS=["estado","rev","plazoU","validezU","mandante","proyecto","contacto","fecha","numero","plazo","tIng","tProy","validez","antecedentes","incluye","noIncluye","valorUF","iva","documento","ent_p","ent_m","ent_e","plazoTxt","otras","obs"];
+function fillFields(){FIELDS.forEach(k=>{$(k).value=S[k]??""}); $("conCLPchk").checked=S.conCLP==="si"; renderListaProy();}
 function renderListaProy(){
   const q=$("buscaProy").value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
   const norm=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
@@ -2006,6 +2029,7 @@ $("fmLoad").addEventListener("click",()=>$("fmFile").click());
 $("fmFile").addEventListener("change",e=>{ cargarFirma(e.target.files[0]); e.target.value=""; });
 const fpSet=o=>{ S.fp=Object.assign(fpCfg(),o); save(); renderDoc(); };
 $("fpOn").addEventListener("change",e=>fpSet({on:e.target.checked}));
+$("conCLPchk").addEventListener("change",e=>{ e.stopPropagation(); S.conCLP=e.target.checked?"si":"no"; renderDoc(); save(); });   // valor en pesos: casilla (2026-12-23)
 $("fpOp").addEventListener("change",e=>fpSet({op:+e.target.value,on:true}));
 $("fpA").addEventListener("input",e=>fpSet({a:e.target.value}));
 $("fpTr").addEventListener("change",e=>fpSet({tr:e.target.checked}));
