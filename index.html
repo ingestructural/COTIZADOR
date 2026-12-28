@@ -741,7 +741,7 @@ function aplicarProyecto(p){
   Object.assign(S,{proyId:p.id, numero:p.codigo||"", mandante:p.mandante||(cli&&cli.nombre)||"", proyecto:p.proyecto||"", contacto:p.contacto||"", fechaIngreso:p.creado||"", documento:p.documento==="B"?"B":"F"});
   if(p.descripcion && (!S.antecedentes.trim()||S.antecedentes===TPL.antecedentes)) S.antecedentes = TPL.antecedentes+"\n"+p.descripcion;
   if(S.tipo==="marco"&&S.cm){ const nz=x=>String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/^(planta|aserradero|remanufactura)\s+/,"").trim();
-    const pl=Object.keys(T().plantas).find(k=>p.planta&&(nz(k)===nz(p.planta)||nz(k).includes(nz(p.planta))||nz(p.planta).includes(nz(k)))); if(pl) S.cm.planta=pl; renderMarco(); }
+    const pl=Object.keys(T().plantas).find(k=>p.planta&&(nz(k)===nz(p.planta)||nz(k).includes(nz(p.planta))||nz(p.planta).includes(nz(k)))); if(pl) S.cm.planta=pl; else if(String(p.planta||"").trim()){ S.cm.planta=OTRO; S.cm.plantaTxt=String(p.planta).trim(); } renderMarco(); }
   fillFields(); renderIngreso(); renderDoc(); save(); traerUF();
 }
 function renderIngreso(){ const r=$("fechaIngRow"); r.hidden=!S.fechaIngreso||S.fechaIngreso===S.fecha; $("usarIngreso").textContent=`Usar fecha de ingreso en POWER (${fdate(S.fechaIngreso)})`; }
@@ -896,6 +896,7 @@ function cmPU(sec,ln){
   if(sec==="pl"){ const r=t.pl.find(x=>x[0]===ln.n); return r?num(r[1][c]??r[1][0]):0; }
   if(sec==="dc"){ const r=t.dc.find(x=>x[0]===ln.n); return r?(Array.isArray(r[1])?num(r[1][c]??r[1][0]):num(r[1])):0; }
   if(sec==="sv"){ const r=t.sv.find(x=>x[0]===ln.n); return r?num(r[2]):0; }
+  if(sec==="og"&&S.cm.planta===OTRO) return num(ln.p);   // planta sin tarifa en la planilla: precio manual
   if(sec==="og"){ const i=t.ogN.indexOf(ln.n), p=t.plantas[S.cm.planta]; return i>=0&&p?num(p[i]):0; }
   return 0;
 }
@@ -918,7 +919,8 @@ function renderMarco(){
   box.innerHTML=`
   <div class="grid2">
     <div><div class="hint" style="font-weight:600">Planilla</div><div style="padding:6px 0;font-weight:700">${esc(t.nombre)}${cm.cli==="CMPC"&&cm.of.contrato?" · "+esc(cm.of.contrato):""}</div></div>
-    <label for="cm-planta">Planta<select id="cm-planta" data-cm="planta"><option value="">— elegir —</option>${opt(Object.keys(t.plantas),cm.planta)}</select></label>
+    <label for="cm-planta">Planta<select id="cm-planta" data-cm="planta"><option value="">— elegir —</option>${opt([...Object.keys(t.plantas),OTRO],cm.planta)}</select>
+      ${cm.planta===OTRO?`<input id="cm-plantaTxt" data-cm="plantaTxt" value="${esc(cm.plantaTxt||"")}" placeholder="Nombre de la planta" style="margin-top:4px">`:""}</label>
     <label class="full" for="cm-cond">Condición (precios de planos${cm.cli==="CMPC"?" y documentos":""})<select id="cm-cond" data-cm="cond">${t.cond.map((x,i)=>`<option value="${i}"${i==(cm.cond|0)?" selected":""}>${i+1}. ${esc(x)}</option>`).join("")}</select></label>
     <label for="cm-licit">N° licitación<input id="cm-licit" data-cm="licit" value="${esc(cm.licit)}"></label>
   </div>
@@ -928,10 +930,11 @@ function renderMarco(){
     ${R.secs[k].L.map((ln,j)=>`<tr><td><select id="cm-${k}-n-${j}" data-ml="${k}" data-j="${j}" data-k="n"><option value="">— elegir —</option>${opt([...cmOpciones(k),OTRO],ln.n)}</select>
         ${ln.n===OTRO?`<input id="cm-${k}-d-${j}" data-ml="${k}" data-j="${j}" data-k="d" value="${esc(ln.d||"")}" placeholder="Descripción" style="margin-top:4px">`:""}</td>
       <td class="n"><input id="cm-${k}-c-${j}" data-ml="${k}" data-j="${j}" data-k="c" inputmode="decimal" value="${esc(S.cm.L[k][j].c??"")}" aria-label="Cantidad"></td>
-      <td class="t">${ln.n===OTRO?`<input id="cm-${k}-p-${j}" data-ml="${k}" data-j="${j}" data-k="p" inputmode="decimal" value="${esc(S.cm.L[k][j].p??"")}" aria-label="Precio unitario">`:f2(ln.pu)}</td>
+      <td class="t">${ln.n===OTRO||(k==="og"&&cm.planta===OTRO)?`<input id="cm-${k}-p-${j}" data-ml="${k}" data-j="${j}" data-k="p" inputmode="decimal" value="${esc(S.cm.L[k][j].p??"")}" aria-label="Precio unitario">`:f2(ln.pu)}</td>
       <td class="t" id="cm-${k}-t-${j}">${f2(ln.tot)}</td><td><button type="button" class="btn x" data-mdel="${k}" data-j="${j}" aria-label="Quitar línea">✕</button></td></tr>`).join("")}
     </tbody><tfoot><tr class="sumrow"><td>Subtotal</td><td></td><td></td><td class="t" id="cm-${k}-sub">${f2(R.secs[k].sub)}</td><td></td></tr></tfoot></table>
     <button type="button" class="btn" data-madd="${k}" style="margin-top:6px">Agregar línea</button>`).join("")}
+  ${cm.planta===OTRO&&R.secs.og.L.some(x=>x.n&&x.n!==OTRO)?`<p class="hint w">Planta sin tarifa en la planilla del contrato: ingrese el precio unitario de los otros gastos.</p>`:""}
   ${!cm.planta&&R.secs.og.L.some(x=>x.n&&x.n!==OTRO)?`<p class="hint w">Elija la planta para valorizar los otros gastos.</p>`:""}
   <div class="row" style="margin-top:10px;justify-content:space-between"><b>Valor total oferta (${S.documento==="B"?"bruto":"neto"})</b><b id="cm-tot">${f2(R.neto)} UF</b></div>
   <div class="cmsec">NOTAS ADICIONALES</div>
@@ -948,7 +951,7 @@ function bloquesMarco(M){
   const cm=S.cm||cmNuevo("CMPC"), t=T(), R=marcoCalc(), of={...t.of}, bol=S.documento==="B";
   const kv=(k,v,phT)=>`<td class="k">${k}</td><td class="v">${phT?val(v,phT):esc(v||"")}</td>`;
   const izq=[["Código SAP",of.sap,"código SAP"],["RUT empresa",of.rut,"RUT"],["Razón social",of.razon,"razón social"],["Representante legal",of.rep,"representante"],["RUT rep. legal",of.rutRep,"RUT"],["Contacto",of.contacto,""],["Teléfono / e-mail",[of.fono,of.mail].filter(Boolean).join(" · "),""]];
-  const der=[["Mandante",t.mandante||S.mandante,"mandante"],["RUT mandante",t.rutMand,"RUT mandante"],["Planta",cm.planta,"planta"],["N° licitación",cm.licit,""],["Fecha oferta",fdate(S.fecha),"fecha"],["Validez oferta",S.validez?vigencia():"","validez"],["N° cotización",numRev(),"N° cotización"]];
+  const der=[["Mandante",t.mandante||S.mandante,"mandante"],["RUT mandante",t.rutMand,"RUT mandante"],["Planta",cm.planta===OTRO?(cm.plantaTxt||""):cm.planta,"planta"],["N° licitación",cm.licit,""],["Fecha oferta",fdate(S.fecha),"fecha"],["Validez oferta",S.validez?vigencia():"","validez"],["N° cotización",numRev(),"N° cotización"]];
   const ej=S.plazo?`${S.plazo} ${S.plazoU==="semanas"?"semanas":"días hábiles"}`:""; der[4]=["Fecha / validez",[fdate(S.fecha),S.validez?"validez "+vigencia():""].filter(Boolean).join(" · "),"fecha"]; der[5]=["Ejecución",ej,"plazo"];
   const ante=`<table class="tc cmt"><colgroup><col style="width:16%"><col style="width:34%"><col style="width:19%"><col style="width:31%"></colgroup><thead><tr><th colspan="2">ANTECEDENTES LICITACIÓN</th><th colspan="2">ANTECEDENTES EMPRESA DE SERVICIOS</th></tr></thead><tbody>${izq.map((a,i)=>`<tr>${kv(der[i][0],der[i][1],der[i][2])}${kv(a[0],a[1],a[2],1)}</tr>`).join("")}</tbody></table>`;
   const desc=`<div class="band">A. DESCRIPCIÓN DEL SERVICIO</div><p style="margin:6px 8px"><b>${val(S.proyecto,"proyecto")}</b></p>${lines(cm.alc).length?`<ul>${lines(cm.alc).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}`;
