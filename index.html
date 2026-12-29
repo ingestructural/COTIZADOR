@@ -171,8 +171,7 @@ legend{font-family:var(--f-display);font-weight:600;font-size:1.1rem;padding:0 6
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
 .grid2 .full{grid-column:1/-1}
 /* filtros de proyectos POWER en fila horizontal (pedido 2026-12-29): cliente, N° de proyecto, orden por fecha y nombre */
-.filProy{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.3fr);gap:6px 8px;align-items:start}
-.filProy label[for=filCli][hidden]+label{grid-column:1}
+.filProy{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.9fr) minmax(190px,1.2fr);gap:6px 8px;align-items:start}
 .filProy label[for=buscaProy]{grid-column:1/3}
 .filProy #filLimpiar{align-self:end;justify-self:start;padding:6px 4px;margin-bottom:4px}
 @media (max-width:560px){.filProy{grid-template-columns:1fr 1fr}.filProy label[for=buscaProy]{grid-column:1/-1}}
@@ -389,7 +388,7 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
     <div class="hint" data-only="marco" id="cmHint" style="font-weight:600"></div>
     <div class="hint" style="font-weight:600;margin-bottom:-4px">Proyecto en POWER: filtre por cliente o N° de proyecto y ordene por fecha</div>
     <div class="filProy">
-      <label for="filCli" data-only="rapida formal flexible">Cliente
+      <label for="filCli">Cliente
         <select id="filCli" aria-label="Mostrar solo los proyectos de un cliente"><option value="">Todos los clientes</option></select></label>
       <label for="filNum">N° de proyecto
         <input id="filNum" type="search" placeholder="Ej.: 07043" autocomplete="off"></label>
@@ -799,7 +798,7 @@ function renderListaProy(){
   const norm=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
   // filtro por cliente (mandante), pedido del usuario 2026-11-12; en contrato marco ya viene filtrado por CMPC/AASA
   const T0=proyectosLista(), fc=$("filCli"), cs=[...new Set(T0.map(p=>String(p.mandante||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));
-  let cli=LS.get("cot_filcli")||""; if(S.tipo==="marco"||!cs.includes(cli)) cli="";
+  let cli=LS.get("cot_filcli")||""; if(!cs.includes(cli)) cli="";   // también en contrato marco (usuario 2026-12-29): la lista ya viene limitada a CMPC o Arauco
   fc.innerHTML=`<option value="">Todos los clientes (${cs.length})</option>`+cs.map(c=>`<option${c===cli?" selected":""}>${esc(c)}</option>`).join("");
   // filtros por N° de proyecto (código POWER) y por fecha de ingreso en POWER (pedido 2026-12-29)
   // fecha: orden ascendente o descendente por fecha de ingreso en POWER, no rango (usuario 2026-12-29)
