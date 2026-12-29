@@ -170,6 +170,12 @@ legend{font-family:var(--f-display);font-weight:600;font-size:1.1rem;padding:0 6
 .src{font-family:var(--f-mono);font-size:.66rem;padding:1px 6px;background:var(--accent-soft);color:var(--accent);margin-left:6px;vertical-align:middle}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
 .grid2 .full{grid-column:1/-1}
+/* filtros de proyectos POWER en fila horizontal (pedido 2026-12-29): cliente, N° de proyecto, fechas y nombre */
+.filProy{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.05fr) minmax(0,1.05fr);gap:6px 8px;align-items:start}
+.filProy label[for=filCli][hidden]+label{grid-column:1}
+.filProy label[for=buscaProy]{grid-column:1/4}
+.filProy #filLimpiar{align-self:end;justify-self:start;padding:6px 4px;margin-bottom:4px}
+@media (max-width:560px){.filProy{grid-template-columns:1fr 1fr}.filProy label[for=buscaProy]{grid-column:1/-1}}
 label{display:flex;flex-direction:column;gap:3px;font-size:.78rem;color:var(--muted);font-weight:600;min-width:0}
 label.chk{flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;margin:4px 0}
 label.chk input{width:18px;height:18px;flex:0 0 auto;margin:0}
@@ -381,10 +387,20 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
   <fieldset>
     <legend>Datos de la cotización <span class="src">POWER</span></legend>
     <div class="hint" data-only="marco" id="cmHint" style="font-weight:600"></div>
-    <label for="filCli" data-only="rapida formal flexible">Cliente
-      <select id="filCli" aria-label="Mostrar solo los proyectos de un cliente"><option value="">Todos los clientes</option></select></label>
-    <label for="buscaProy">Proyecto en POWER (código, mandante o nombre)
-      <input id="buscaProy" type="search" placeholder="Escriba para filtrar…"></label>
+    <div class="hint" style="font-weight:600;margin-bottom:-4px">Proyecto en POWER: filtre por cliente, fecha o N° de proyecto</div>
+    <div class="filProy">
+      <label for="filCli" data-only="rapida formal flexible">Cliente
+        <select id="filCli" aria-label="Mostrar solo los proyectos de un cliente"><option value="">Todos los clientes</option></select></label>
+      <label for="filNum">N° de proyecto
+        <input id="filNum" type="search" placeholder="Ej.: 07043" autocomplete="off"></label>
+      <label for="filDesde">Fecha desde
+        <input id="filDesde" type="date"></label>
+      <label for="filHasta">Fecha hasta
+        <input id="filHasta" type="date"></label>
+      <label for="buscaProy">Nombre del proyecto
+        <input id="buscaProy" type="search" placeholder="Palabra del nombre" autocomplete="off"></label>
+      <button type="button" class="btn x" id="filLimpiar" title="Quitar todos los filtros">✕ Limpiar</button>
+    </div>
     <select id="selProy" size="9" aria-label="Proyectos de POWER"></select>
     <div class="row"><span class="hint" id="proyHint" style="flex:1"></span><button type="button" class="btn x" id="refrescar" style="color:var(--accent)" title="Vuelve a leer POWER y recarga mandante, proyecto, contacto, código, documento y UF del proyecto elegido">⟳ Recargar POWER</button></div>
     <div class="grid2">
@@ -787,8 +803,16 @@ function renderListaProy(){
   const T0=proyectosLista(), fc=$("filCli"), cs=[...new Set(T0.map(p=>String(p.mandante||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));
   let cli=LS.get("cot_filcli")||""; if(S.tipo==="marco"||!cs.includes(cli)) cli="";
   fc.innerHTML=`<option value="">Todos los clientes (${cs.length})</option>`+cs.map(c=>`<option${c===cli?" selected":""}>${esc(c)}</option>`).join("");
-  const L=T0.filter(p=>(!cli||String(p.mandante||"").trim()===cli)&&(!q||norm(proyLabel(p)).includes(q))).slice(0,300);
-  $("selProy").innerHTML=L.length?L.map(p=>`<option value="${esc(p.id)}" title="${esc(proyLabel(p))}"${p.id===S.proyId?" selected":""}>${esc(proyLabel(p))}</option>`).join(""):`<option disabled>Sin resultados</option>`;
+  // filtros por N° de proyecto (código POWER) y por fecha de ingreso en POWER (pedido 2026-12-29)
+  const qn=norm($("filNum").value.trim()).replace(/[\s.]/g,""), de=$("filDesde").value, ha=$("filHasta").value;
+  const fIng=p=>/^\d{4}-\d{2}-\d{2}/.test(p.creado||"")?String(p.creado).slice(0,10):"";
+  const L=T0.filter(p=>(!cli||String(p.mandante||"").trim()===cli)
+    &&(!qn||norm(String(p.codigo||"")).replace(/[\s.]/g,"").includes(qn))
+    &&(!de||(fIng(p)&&fIng(p)>=de))&&(!ha||(fIng(p)&&fIng(p)<=ha))
+    &&(!q||norm(String(p.proyecto||"")+" "+String(p.mandante||"")).includes(q))).slice(0,300);
+  const etq=p=>proyLabel(p)+(fIng(p)?" · "+fdate(fIng(p)):"");
+  $("selProy").innerHTML=L.length?L.map(p=>`<option value="${esc(p.id)}" title="${esc(etq(p))}"${p.id===S.proyId?" selected":""}>${esc(etq(p))}</option>`).join(""):`<option disabled>Sin resultados con esos filtros</option>`;
+  const nf=[cli,qn,de,ha,q].filter(Boolean).length; $("filLimpiar").disabled=!nf;
 }
 function renderTipo(){
   $("tipoSel").value=S.tipo;
@@ -1998,7 +2022,7 @@ async function mostrarPdf(buf,reg){
 $("tipoSel").addEventListener("change",e=>{S.tipo=e.target.value;if(S.tipo==="marco"){ if(!S.cm) S.cm=cmNuevo(cliDeMandante(S.mandante)||"CMPC"); if(S.mandante&&cliDeMandante(S.mandante)!==S.cm.cli){ Object.assign(S,{proyId:"",numero:"",mandante:"",proyecto:"",contacto:""}); fillFields(); } }renderTipo();renderDoc();save();});
 $("ed").addEventListener("input",e=>{
   const el=e.target, d=el.dataset;
-  if(el.id==="buscaProy"){ renderListaProy(); return; }
+  if(["buscaProy","filNum","filDesde","filHasta"].includes(el.id)){ renderListaProy(); return; }
   if(el.id&&(el.id.startsWith("lg")||el.id.startsWith("fm"))) return;
   // facturación y condiciones tipo tienen sus propios eventos; aquí volverían a dibujar la casilla antes de su «change» y la desmarcarían
   if(el.id==="factChk"||/^(fp|exc)/.test(el.id||"")||d.fact!==undefined||d.exc!==undefined) return;
@@ -2091,6 +2115,7 @@ $("tItems").addEventListener("keydown",e=>{
   $(`it-n-${i+1}`).focus();
 });
 $("filCli").addEventListener("change",e=>{ LS.set("cot_filcli",e.target.value); renderListaProy(); });
+$("filLimpiar").addEventListener("click",()=>{ ["filNum","filDesde","filHasta","buscaProy"].forEach(k=>$(k).value=""); LS.set("cot_filcli",""); renderListaProy(); $("filNum").focus(); });
 $("selProy").addEventListener("change",e=>{ const p=proyectosLista().find(p=>p.id===e.target.value); if(!p) return;
   // una sola cotización por proyecto (pedido 2026-12-02): si ya existe otra, se ofrece abrirla en vez de guardar un duplicado
   const otra=(PW.data.cotizaciones||[]).find(c=>c.id!==S.id&&(c.proyId===p.id||(p.codigo&&c.numero===p.codigo)));
