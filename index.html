@@ -95,6 +95,7 @@ body:not([data-view="clientes"]) #vClientes{display:none}
 .est-Rechazada{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
 .est-Oculto{background:transparent;border:1px dotted var(--muted);color:var(--muted);opacity:.7}
 .est-sin{background:transparent;border:1px dashed var(--muted);color:var(--muted)}
+.archBar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}.archBar .btn.on{background:var(--accent);color:#fff}.archBar .hint{flex-basis:100%}
 .est-pdf{background:color-mix(in srgb,#7a5cc0 16%,transparent);color:#7a5cc0}
 .av{width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center;font-size:.75rem;font-weight:700;color:#fff;flex:0 0 auto}
 .li .cl{display:flex;align-items:center;gap:10px;min-width:0}
@@ -374,6 +375,7 @@ table.imp tr.ok td:first-child{color:#2e7d32}table.imp tr.no td:first-child{colo
 </div>
 
 <div class="view" id="vClientes">
+ <div class="archBar" id="archBar"></div>
  <div class="cli3">
   <div><h3>Clientes</h3><input id="buscaCli" type="search" placeholder="Filtrar clientes…" aria-label="Filtrar clientes"><div class="lst" id="lstCli"></div></div>
   <div><h3 id="titCots">Cotizaciones</h3><div class="lst" id="lstCot"></div><p class="hint" style="margin:6px 2px 0">Clic para ver la ficha; otro clic la cierra. Para editar use Modificar.<span id="ocuTog"></span></p></div>
@@ -1240,7 +1242,7 @@ function archivadas(){
     return true; }); }
 const archLabel=r=>["Archivo ING", r.numero||r.codigo||"(sin N°)", r.rev?"Rev. "+r.rev:"", r.mandante, r.proyecto||r.titulo, r.estado, r.fecha?(/^\d{4}-/.test(r.fecha)?fdate(r.fecha):r.fecha):""].filter(Boolean).join(" · ");
 async function cargarArchivo(){ if(DEMO||!PW.logged) return;
-  try{ REG=await PW.listPdf(); REG.sort((a,b)=>String(b.guardado||"").localeCompare(String(a.guardado||""))); renderGuardadas(); }
+  try{ REG=await PW.listPdf(); REG.sort((a,b)=>String(b.guardado||"").localeCompare(String(a.guardado||""))); renderGuardadas(); archivarAnio(); }
   catch(e){ toast("No se pudo leer Archivo ING: "+e.message); } }
 /* Cotización externa (pedido del usuario 2026-11-30): el PDF de una cotización hecha fuera del Cotizador se adjunta al proyecto
    (queda en cotizaciones_pdf con meta.externo) y «Pasar al cotizador» crea una Flexible con el texto leído del PDF. */
@@ -1643,6 +1645,46 @@ async function quitarSinCotizar(p){
   try{ await setOcultos([...ocultos(),p.id]); SELCOT=null; renderClientes(); toast(`${p.codigo||"Proyecto"} oculto en el Cotizador`); }
   catch(x){ toast("No se pudo guardar en POWER: "+x.message); }
 }
+/* Archivo histórico por año (pedido del usuario 2026-12-29, mismo concepto que POWER del 2026-12-28).
+   Desde el 1 de enero de 2027, al abrir el Cotizador en un año nuevo (una vez por año, config cotizador_config/archivo.cerrado),
+   pasan al archivo del año que terminó:
+   - las cotizaciones cuyo proyecto en POWER está resuelto (Pagado, Cancelado, No adjudicado, Suspendido / Terminado);
+   - las que no tienen proyecto en POWER y cuya validez ya venció (fecha + validez; 30 días si no la indica), salvo las Aceptadas.
+   Las de proyectos vigentes en POWER no se archivan aunque su validez haya vencido: el estado lo manda POWER.
+   No se borra nada: solo salen de Inicio y de las listas de Por cliente; se consultan en «Archivo histórico».
+   Si el proyecto vuelve a un estado vigente en POWER, la cotización sale sola del archivo. También se puede sacar a mano. */
+const EST_RESUELTO=["Pagado","Cancelado","No adjudicado","Suspendido / Terminado"];
+const ARCH_DESDE=2026;   // primer año que se archiva (el 1 de enero de 2027)
+let VER_ARCH=false, ARCH_ANIO=0, ARCH_HECHO=false;
+// ARCH_V: último valor escrito en esta sesión; manda si una recarga de POWER en curso trae uno anterior (campo mod)
+let ARCH_V=null;
+const archCfg=()=>{ const c=(PW.data.config||{}).archivo; return ARCH_V&&(!c||String(c.mod||"")<String(ARCH_V.mod))?ARCH_V:c||{}; };
+async function setArch(v){ v={...v,mod:new Date().toISOString()}; ARCH_V=v; PW.data.config=PW.data.config||{}; PW.data.config.archivo=v; if(PW.logged&&!DEMO) await PW.put("cotizador_config","archivo",v); }
+const codsP=p=>[p.codigo,...(p.historial||[]).map(h=>h&&h.codigo)].filter(Boolean).map(nzc);
+// proyecto de POWER de una cotización: por id, por N° (= código, también códigos anteriores) o por cliente + nombre
+function proyDeE(e){ if(e.k==="p") return e.p; const x=e.k==="c"?e.c:e.r, P=PW.data.proyectos||[];
+  let p=x.proyId&&P.find(q=>q.id===x.proyId); if(p) return p;
+  const n=nzc(x.numero||x.codigo); if(n&&(p=P.find(q=>codsP(q).includes(n)))) return p;
+  const nm=nzc(x.proyecto||x.titulo); return nm&&P.find(q=>nzc(q.proyecto)===nm&&cliK(q.mandante)===cliK(x.mandante))||null; }
+// fecha en que vence la oferta (aaaa-mm-dd) o "" si no tiene fecha
+function venceE(e){ const x=e.k==="c"?e.c:e.r; let f=/^\d{4}-\d{2}-\d{2}/.test(x.fecha||"")?x.fecha.slice(0,10):/^\d{4}-\d{2}-\d{2}/.test(x.guardado||"")?x.guardado.slice(0,10):""; if(!f) return "";
+  const d=new Date(f+"T12:00:00"); d.setDate(d.getDate()+(num(x.validez)||30)*(/semana/i.test(x.validezU||"")?7:1)); return d.toISOString().slice(0,10); }
+// ¿se archiva al cerrar el año y?
+function candArch(e,y){ if(e.k==="p") return false; const p=proyDeE(e);
+  if(p) return EST_RESUELTO.includes(p.estado);
+  if(e.estado==="Aceptada") return false; const v=venceE(e); return !!v&&v<`${y+1}-01-01`; }
+// año del archivo en que está la entrada (0 = vigente)
+function archY(e){ const y=+((archCfg().ids||{})[e.id]||0); if(!y) return 0; const p=e.k==="p"?null:proyDeE(e); return p&&!EST_RESUELTO.includes(p.estado)?0:y; }
+async function archivarAnio(){
+  if(ARCH_HECHO||DEMO||!PW.logged||!REG) return;
+  const y=new Date().getFullYear()-1, A=archCfg(); if(y<ARCH_DESDE||+(A.cerrado||0)>=y) return; ARCH_HECHO=true;
+  const ids={...(A.ids||{})}; let n=0; entradas().forEach(e=>{ if(!ids[e.id]&&candArch(e,y)){ ids[e.id]=y; n++; } });
+  try{ await setArch({...A,ids,cerrado:y,fecha:today(),n}); renderGuardadas();
+    if(n) toast(`Cierre ${y}: ${n} cotizaci${n===1?"ón cerrada o no vigente pasó":"ones cerradas o no vigentes pasaron"} al Archivo histórico ${y}`); }
+  catch(x){ ARCH_HECHO=false; toast("No se pudo guardar el archivo histórico: "+x.message); } }
+async function desarchivar(e){ const A=archCfg(), ids={...(A.ids||{})}; delete ids[e.id];
+  try{ await setArch({...A,ids}); renderClientes(); toast(`${e.num} sacada del archivo histórico`); }
+  catch(x){ toast("No se pudo guardar en POWER: "+x.message); } }
 function entradas(){
   const C=(PW.data.cotizaciones||[]).map(c=>({k:"c",id:c.id,c,cli:cliK(c.mandante),cliN:cliNom(cliK(c.mandante),c.mandante),num:c.numero||"(sin N°)",rev:c.rev||"",proy:c.proyecto||"",estado:c.estado||"Borrador",tipo:c.tipo,fecha:c.fecha,guardado:c.guardado||"",neto:c.netoUF}));
   const A=archivadas().map(r=>({k:"a",id:"arch:"+r.id,r,cli:cliK(r.mandante),cliN:cliNom(cliK(r.mandante),r.mandante),num:r.numero||r.codigo||"(sin N°)",rev:r.rev||"",proy:r.proyecto||r.titulo||"",estado:"solo PDF",tipo:r.tipo,fecha:r.fecha,guardado:r.guardado||"",neto:r.neto}));
@@ -1656,7 +1698,7 @@ function entradas(){
   const codsDe=p=>[p.codigo,...(p.historial||[]).map(h=>h&&h.codigo)].filter(Boolean).map(nzc);
   const cotizado=p=>conCot.has(p.id)||codsDe(p).some(k=>cods.has(k))||(nzc(p.proyecto)&&sueltas.has(cliK(p.mandante)+"|"+nzc(p.proyecto)));
   const ocu=new Set(ocultos());
-  const Pr=P.filter(p=>p.estado!=="Cancelado"&&!cotizado(p)&&(VER_OCULTOS||!ocu.has(p.id))).map(p=>({k:"p",id:"proy:"+p.id,p,cli:cliK(p.mandante),cliN:cliNom(cliK(p.mandante),p.mandante),num:p.codigo||"(sin código)",rev:"",proy:p.proyecto||"",estado:"Sin cotizar",tipo:"",fecha:p.creado,guardado:"",neto:null}));
+  const Pr=P.filter(p=>p.estado!=="Cancelado"&&!(p.archivo&&EST_RESUELTO.includes(p.estado))&&!cotizado(p)&&(VER_OCULTOS||!ocu.has(p.id))).map(p=>({k:"p",id:"proy:"+p.id,p,cli:cliK(p.mandante),cliN:cliNom(cliK(p.mandante),p.mandante),num:p.codigo||"(sin código)",rev:"",proy:p.proyecto||"",estado:"Sin cotizar",tipo:"",fecha:p.creado,guardado:"",neto:null}));
   Pr.forEach(e=>{ if(ocu.has(e.p.id)) e.estado="Oculto"; });
   const ord=(a,b)=>String(b.guardado).localeCompare(String(a.guardado))||String(b.fecha||"").localeCompare(String(a.fecha||""));
   return [...[...C,...A].sort(ord),...Pr.sort(ord)];
@@ -1678,7 +1720,7 @@ const ultF=e=>String(e.guardado||e.fecha||"");
 function renderInicio(){
   const sinPw=!PW.logged&&!DEMO; $("loginBox").hidden=!sinPw&&$("loginBox").hidden;
   $("seguirBox").hidden=!conDatos(); $("seguir").innerHTML=`<small>SEGUIR DONDE QUEDÓ</small><span>${esc([TIPO_N[S.tipo],numRev(),S.mandante,S.proyecto].filter(Boolean).join(" · ")||"Borrador sin proyecto")}</span>`;
-  const q=normQ($("buscaIni").value.trim()), E=entradas().filter(e=>EST_C.some(x=>x[0]===e.estado)), G=new Map();
+  const q=normQ($("buscaIni").value.trim()), E=entradas().filter(e=>!archY(e)&&EST_C.some(x=>x[0]===e.estado)), G=new Map();
   E.forEach(e=>{ if(!G.has(e.cli)) G.set(e.cli,{k:e.cli,n:e.cliN,L:[],f:""}); const g=G.get(e.cli); g.L.push(e); if(ultF(e)>g.f) g.f=ultF(e); });
   const Fq=q?E.filter(e=>normQ(entLabel(e)+" "+e.estado).includes(q)):[];
   let Gs=[...G.values()].sort((a,b)=>b.f.localeCompare(a.f));
@@ -1699,14 +1741,22 @@ function renderInicio(){
     :`<div class="vacio">${sinPw?"Conecte POWER para ver sus pendientes":"Nada pendiente"}</div>`;
 }
 function renderClientes(){
-  const E=entradas(), G=new Map();
+  // archivo histórico: fuera de las listas normales; con «Archivo histórico» se ven solo las archivadas, por año.
+  // Mientras el archivo está vacío muestra lo que pasará al archivo el próximo 1 de enero (vista previa).
+  const E0=entradas(), AR=E0.filter(e=>archY(e)), anios=[...new Set(AR.map(archY))].sort((a,b)=>b-a), yPrev=Math.max(new Date().getFullYear(),ARCH_DESDE);
+  if(!anios.includes(ARCH_ANIO)) ARCH_ANIO=anios[0]||0;
+  const PREV=VER_ARCH&&!AR.length?E0.filter(e=>candArch(e,yPrev)):null;
+  const E=!VER_ARCH?E0.filter(e=>!archY(e)):PREV||AR.filter(e=>archY(e)===ARCH_ANIO), G=new Map();
   E.forEach(e=>{ if(!G.has(e.cli)) G.set(e.cli,{k:e.cli,n:e.cliN,L:[]}); G.get(e.cli).L.push(e); });
   const q=normQ($("buscaCli").value.trim()), Gs=[...G.values()].filter(g=>!q||normQ(g.n).includes(q)).sort((a,b)=>a.n.localeCompare(b.n,"es"));
   if(!SELCLI||!G.has(SELCLI)) SELCLI=Gs[0]?Gs[0].k:null;
   $("lstCli").innerHTML=Gs.length?Gs.map(g=>`<button type="button" class="li${g.k===SELCLI?" on":""}" data-selcli="${esc(g.k)}"><span class="cl">${avatar(g.k,g.n)}<span class="t">${esc(g.n)}</span></span><em>${g.L.length}</em></button>`).join(""):`<div class="vacio">${PW.logged?"Sin clientes":"Conecte POWER para ver sus cotizaciones"}</div>`;
   const g=G.get(SELCLI), L=g?g.L.slice():[];
   if(!ORDCLI) ORDCLI=new Map(E.map((e,i)=>[e.id,i])); L.sort((a,b)=>(ORDCLI.has(a.id)?ORDCLI.get(a.id):-1)-(ORDCLI.has(b.id)?ORDCLI.get(b.id):-1));
-  $("titCots").textContent=g?"Cotizaciones de "+g.n:"Cotizaciones";
+  $("titCots").textContent=(VER_ARCH?(PREV?"Se archivarán el 1-1-"+(yPrev+1)+" · ":"Archivo "+ARCH_ANIO+" · "):"")+(g?"Cotizaciones de "+g.n:"Cotizaciones");
+  $("archBar").innerHTML=VER_ARCH?`<b>🗄 Archivo histórico</b>${anios.map(a=>`<button type="button" class="btn x${a===ARCH_ANIO?" on":""}" data-archanio="${a}">${a} · ${AR.filter(e=>archY(e)===a).length}</button>`).join("")}<button type="button" class="btn x" data-varch="1" style="color:var(--accent)">← Volver a las vigentes</button>
+    <span class="hint">${PREV?`El archivo está vacío. El 1 de enero de ${yPrev+1} pasarán aquí, solas, las ${PREV.length} cotizaciones de la lista: las de proyectos pagados, cancelados o no adjudicados en POWER y las sin proyecto cuya validez venció. Lo mismo cada 1 de enero.`:"Cotizaciones de proyectos resueltos en POWER (pagados, cancelados, no adjudicados) y sin proyecto con la validez vencida, archivadas al cerrar cada año. No se borra nada."}</span>`
+    :`<button type="button" class="btn x" data-varch="1" title="Cotizaciones de proyectos cerrados y pagados, cancelados o no adjudicados, y las no vigentes; se archivan solas cada 1 de enero">🗄 Archivo histórico${AR.length?" ("+AR.length+")":""}</button>`;
   if(!L.some(e=>e.id===SELCOT)) SELCOT=null;
   const F=$("ficha"); F.remove(); $("lstCot").innerHTML=L.length?L.map(e=>`<button type="button" class="li${e.id===SELCOT?" on":""}" data-cot="${esc(e.id)}" data-cli="${esc(e.cli)}"><span class="t">${esc([e.num,e.rev?"Rev. "+e.rev:"",e.proy].filter(Boolean).join(" · "))}</span>${estChip(e.estado)}</button>`).join(""):'<div class="vacio">Elija un cliente</div>';
   const on=$("lstCot").querySelector(".li.on"); (on||$("vClientes").querySelector(".cli3")).appendChild(F); if(on) on.after(F);
@@ -1738,6 +1788,7 @@ function renderFicha(e){
    <dt>Tipo</dt><dd>${esc(TIPO_N[e.tipo]||"—")}${e.k==="c"&&e.tipo==="marco"&&e.c.cm?" "+esc(e.c.cm.cli==="AASA"?"Arauco":e.c.cm.cli):""}</dd>
    <dt>Estado</dt><dd>${e.k==="c"?`<select id="fEstado" aria-label="Estado">${sel}</select>`:"Solo PDF (Archivo ING)"}</dd>
    <dt>Fecha</dt><dd>${esc(fechaTxt(e.fecha))||"—"}</dd>${e.neto!=null&&e.neto!==""?`<dt>Neto</dt><dd>${f2(num(e.neto))} UF</dd>`:""}
+   ${archY(e)?`<dt>Archivo</dt><dd>🗄 Archivo histórico ${archY(e)} · <button type="button" class="btn x" data-fa="desarch" style="color:var(--accent)">Sacar del archivo</button></dd>`:VER_ARCH?`<dt>Archivo</dt><dd>Se archivará el 1-1-${Math.max(new Date().getFullYear(),ARCH_DESDE)+1}</dd>`:""}
    ${e.guardado?`<dt>Guardada</dt><dd>${esc(new Date(e.guardado).toLocaleString("es-CL",{dateStyle:"short",timeStyle:"short"}))}</dd>`:""}</dl>
    <div class="acc"><button type="button" class="btn" data-fa="ver"${P.length?"":" disabled title=\"Aún no se emite un PDF. Use Modificar y luego Ver PDF\""}>Ver PDF</button>${e.k==="a"?"":'<button type="button" class="btn pri" data-fa="mod">Modificar</button>'}${e.k==="c"?'<button type="button" class="btn" data-fa="base">Usar como base</button>':""}</div>
    ${e.k==="a"?'<div class="acc" style="align-items:center"><b style="margin-right:4px">Pasar al cotizador como:</b><button type="button" class="btn pri" data-fa="ext-rapida">Express</button><button type="button" class="btn" data-fa="ext-formal">Formal</button><button type="button" class="btn" data-fa="ext-flexible">Flexible</button></div>':""}
@@ -1779,6 +1830,7 @@ function accionFicha(a){
   const e=entradas().find(x=>x.id===SELCOT); if(!e) return;
   if(a==="ver"){ const r=pdfsDe(e)[0]; if(r) pdfRegistro(r.id,"ver"); return; }
   if(a==="ext"){ $("fExt").click(); return; }
+  if(a==="desarch"){ desarchivar(e); return; }
   if(e.k==="p"&&a==="quitar"){ quitarSinCotizar(e.p); return; }
   if(e.k==="p"&&a==="mostrar"){ setOcultos(ocultos().filter(x=>x!==e.p.id)).then(()=>toast("Proyecto visible otra vez")).catch(x=>toast("No se pudo guardar en POWER: "+x.message)); return; }
   if(e.k==="p"){ if(a==="mod") verFicha(".acc"); return; }   // proyecto sin cotización: no hay nada que abrir, se elige el formato con los botones Cotizar
@@ -2313,6 +2365,8 @@ $("vClientes").addEventListener("click",e=>{ const b=e.target.closest("button");
   else if(d.cot!==undefined){ // 2026-12-16: un clic abre la ficha en su lugar, otro clic la cierra; editar solo con Modificar
     SELCOT=d.cot===SELCOT?null:d.cot; revPend=null; renderClientes(); if(SELCOT) verFicha(); }
   else if(d.vocu){ VER_OCULTOS=!VER_OCULTOS; renderClientes(); }
+  else if(d.varch){ VER_ARCH=!VER_ARCH; ORDCLI=null; SELCOT=null; revPend=null; renderClientes(); }
+  else if(d.archanio){ ARCH_ANIO=+d.archanio; SELCOT=null; renderClientes(); }
   else if(d.fa) accionFicha(d.fa);
   else if(d.cz){ const e=entradas().find(x=>x.id===SELCOT); if(e&&e.k==="p"){ const p=e.p; if(nuevaDe(d.cz,d.cli)!==false){ aplicarProyecto(p); toast("Cotización ligada a "+(p.codigo||"")+" · "+(p.proyecto||"")+"; se guarda sola en POWER"); } } }
   else if(d.pv) pdfRegistro(d.pv,"ver");
